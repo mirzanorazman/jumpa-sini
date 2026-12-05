@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MealIcon } from "@/components/icons";
 import { Card } from "@/components/ui";
 import { api } from "@/lib/client";
 import { MEALS, cuisineLabel, formatMealTime } from "@/lib/meals";
@@ -72,7 +73,7 @@ export function Home() {
           return (
             <Link key={p.id} href={`/p/${p.id}`} className="active:scale-[0.99]">
               <Card className="flex items-center gap-3">
-                <div className="text-3xl">{meal.emoji}</div>
+                <MealIcon meal={p.meal} size={28} className="text-hot" />
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">
                     {meal.label} · {formatMealTime(p.mealAt)}

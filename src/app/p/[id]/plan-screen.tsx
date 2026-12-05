@@ -166,7 +166,7 @@ export function PlanScreen() {
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold leading-tight">
-            {meal.emoji} {meal.label} · {when}
+            {meal.label} · {when}
           </h1>
           <p className="text-sm text-muted">
             {plan.kind === "cafe" ? "Cafe" : "Restaurant"}

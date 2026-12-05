@@ -24,5 +24,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|api/login|api/logout|_next/|favicon.ico|icon|apple-icon|manifest.webmanifest|robots.txt).*)"],
+  matcher: ["/((?!login|api/login|api/logout|_next/|favicon.ico|icon|apple-icon|manifest.webmanifest|robots.txt|street-map).*)"],
 };

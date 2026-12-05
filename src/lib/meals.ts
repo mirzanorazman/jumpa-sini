@@ -2,11 +2,13 @@ import type { Meal } from "./types";
 
 export const MYT_OFFSET_MIN = 8 * 60; // Asia/Kuala_Lumpur, no DST
 
-export const MEALS: { key: Meal; label: string; emoji: string; defaultTime: string }[] = [
-  { key: "breakfast", label: "Breakfast", emoji: "🍳", defaultTime: "08:30" },
-  { key: "lunch", label: "Lunch", emoji: "🍛", defaultTime: "12:30" },
-  { key: "dinner", label: "Dinner", emoji: "🍽️", defaultTime: "19:30" },
-  { key: "supper", label: "Supper", emoji: "🌙", defaultTime: "22:30" },
+export type MealIconKey = "sunrise" | "sun" | "moon" | "supper";
+
+export const MEALS: { key: Meal; label: string; icon: MealIconKey; defaultTime: string }[] = [
+  { key: "breakfast", label: "Breakfast", icon: "sunrise", defaultTime: "08:30" },
+  { key: "lunch", label: "Lunch", icon: "sun", defaultTime: "12:30" },
+  { key: "dinner", label: "Dinner", icon: "moon", defaultTime: "19:30" },
+  { key: "supper", label: "Supper", icon: "supper", defaultTime: "22:30" },
 ];
 
 export const CUISINES: { key: string; label: string; term: string }[] = [

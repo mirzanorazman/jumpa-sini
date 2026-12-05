@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MealIcon } from "@/components/icons";
 import { Button, Chip, ErrorText } from "@/components/ui";
 import { api } from "@/lib/client";
 import { CUISINES, MEALS, addDays, type planDefaults } from "@/lib/meals";
@@ -70,7 +71,7 @@ export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefa
                 meal === m.key ? "border-accent bg-accent-soft font-semibold" : "border-line bg-card"
               }`}
             >
-              <span className="text-2xl">{m.emoji}</span>
+              <MealIcon meal={m.key} size={24} />
               {m.label}
             </button>
           ))}
