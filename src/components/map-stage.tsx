@@ -37,6 +37,8 @@ type StageProps = {
   hero?: boolean;
   /** Kicap 80% over the map: the search moment. */
   darkOverlay?: boolean;
+  /** Fade the dark overlay and the drawn overlay out (300 ms) as the search hands over to results. */
+  fadingOut?: boolean;
   fitTo: LatLng[];
 };
 
@@ -50,7 +52,9 @@ export function MapStage(props: StageProps) {
     <div className="fixed inset-0 z-0 overflow-hidden">
       {BROWSER_KEY ? <GoogleStage {...props} /> : <StaticStage {...props} />}
       {props.hero && <div className="pointer-events-none absolute inset-0 bg-hero-gradient mix-blend-multiply" />}
-      {props.darkOverlay && <div className="pointer-events-none absolute inset-0 bg-[#1C0D07]/80 js-fade-in" />}
+      {props.darkOverlay && (
+        <div className={`pointer-events-none absolute inset-0 bg-[#1C0D07]/80 ${props.fadingOut ? "js-fade-out" : "js-fade-in"}`} />
+      )}
     </div>
   );
 }
@@ -66,7 +70,7 @@ export function MapsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay, fitTo }: StageProps) {
+function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay, fadingOut, fitTo }: StageProps) {
   const { resolved } = useTheme();
   const scheme = hero || resolved === "light" ? ColorScheme.LIGHT : ColorScheme.DARK;
   return (
@@ -98,7 +102,7 @@ function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay,
           </AdvancedMarker>
         ))}
       </Map>
-      {overlay && <GoogleOverlay overlay={overlay} above={!!darkOverlay} />}
+      {overlay && <GoogleOverlay overlay={overlay} above={!!darkOverlay} fadingOut={!!fadingOut} />}
     </>
   );
 }
@@ -123,7 +127,7 @@ function FitBounds({ points, padBottom }: { points: LatLng[]; padBottom: number 
 }
 
 /** Projects with the live map's projection; hidden while the map moves, redrawn on idle. */
-function GoogleOverlay({ overlay, above }: { overlay: (p: Projector) => ReactNode; above: boolean }) {
+function GoogleOverlay({ overlay, above, fadingOut }: { overlay: (p: Projector) => ReactNode; above: boolean; fadingOut: boolean }) {
   const map = useMap(STAGE_ID);
   const [proj, setProj] = useState<{ fn: Projector } | null>(null);
   const [moving, setMoving] = useState(false);
@@ -158,7 +162,7 @@ function GoogleOverlay({ overlay, above }: { overlay: (p: Projector) => ReactNod
   return (
     <svg
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${above ? "z-[1]" : ""}`}
+      className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${above ? "z-[1]" : ""} ${fadingOut ? "js-fade-out" : ""}`}
       style={{ opacity: moving ? 0 : 1 }}
     >
       {overlay(proj.fn)}
@@ -166,7 +170,7 @@ function GoogleOverlay({ overlay, above }: { overlay: (p: Projector) => ReactNod
   );
 }
 
-function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fitTo }: StageProps) {
+function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fadingOut, fitTo }: StageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
@@ -187,7 +191,10 @@ function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fitTo }: Sta
       {project && (
         <>
           {overlay && (
-            <svg aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full ${darkOverlay ? "z-[1]" : ""}`}>
+            <svg
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 h-full w-full ${darkOverlay ? "z-[1]" : ""} ${fadingOut ? "js-fade-out" : ""}`}
+            >
               {overlay(project)}
             </svg>
           )}
