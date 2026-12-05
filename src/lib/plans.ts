@@ -282,6 +282,18 @@ export class Plans {
     return plan;
   }
 
+  /** Reopen a locked plan so people can be changed and searched again. Shortlist and votes stay. */
+  async unlock(id: string, me: Session) {
+    const plan = await this.load(id);
+    if (plan.createdBy !== me.deviceId) throw new PlanError("Only the plan creator can unlock it.", 403);
+    if (plan.status === "open") return plan;
+    if (this.now() >= new Date(plan.deadline)) throw new PlanError("It's past the voting deadline, so this plan can't be unlocked.");
+    plan.status = "open";
+    plan.lockedPlaceId = null;
+    await this.savePlan(plan);
+    return plan;
+  }
+
   async remove(id: string, me: Session) {
     const plan = await this.load(id);
     if (plan.createdBy !== me.deviceId) throw new PlanError("Only the plan creator can delete it.", 403);

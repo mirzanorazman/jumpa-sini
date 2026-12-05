@@ -15,17 +15,21 @@ export function LockedCard({
   myId,
   planUrl,
   onShowShortlist,
+  onUnlock,
 }: {
   plan: View;
   winner: ShortlistPlace | null;
   myId: string;
   planUrl: string;
   onShowShortlist?: () => void;
+  /** Creator only, before the deadline. */
+  onUnlock?: () => void;
 }) {
   if (!winner) {
     return (
       <div className="rounded-[28px] bg-sheet p-5 text-center text-[15px] font-semibold text-muted shadow-[0_-12px_40px_rgba(90,25,5,0.25)]">
         Voting closed without any places found.
+        {onUnlock && <UnlockButton onClick={onUnlock} />}
       </div>
     );
   }
@@ -88,6 +92,15 @@ export function LockedCard({
           See the full shortlist
         </button>
       )}
+      {onUnlock && <UnlockButton onClick={onUnlock} />}
     </div>
+  );
+}
+
+function UnlockButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="min-h-11 w-full text-[14px] font-bold text-muted underline-offset-4 hover:underline">
+      Unlock to change people
+    </button>
   );
 }

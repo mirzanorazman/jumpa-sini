@@ -50,6 +50,20 @@ function useHeight(): [number, (el: HTMLElement | null) => void] {
   return [h, setEl];
 }
 
+/** true until `iso` passes; flips once by itself while the page stays open. */
+function useBefore(iso: string): boolean {
+  const at = new Date(iso).getTime();
+  const [before, setBefore] = useState(() => Date.now() < at);
+  useEffect(() => {
+    const left = at - Date.now();
+    if (left <= 0) return; // the initial state already says false
+    // setTimeout overflows past ~24.8 days; a plan's deadline is never that far out.
+    const t = setTimeout(() => setBefore(false), Math.min(left, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [at]);
+  return before;
+}
+
 /** Pixel radius of ~3 km around a point at the current projection. */
 function ringRadius(project: Projector, c: LatLng) {
   const at = project(c);
@@ -94,6 +108,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const [removing, setRemoving] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [locking, setLocking] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(isNew);
@@ -131,6 +146,8 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const leader = plan.shortlist.find((p) => p.placeId === leaderId) ?? null;
   const leaderVotes = plan.votes[leaderId ?? ""]?.length ?? 0;
   const missing = notInResults(plan);
+  const beforeDeadline = useBefore(plan.deadline);
+  const canUnlock = locked && plan.you.isCreator && beforeDeadline;
 
   async function act(label: string, fn: () => Promise<unknown>) {
     setBusy(label);
@@ -210,6 +227,11 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   async function confirmLock() {
     await act("lock", () => api(`/api/plans/${plan.id}/lock`, { method: "POST" }));
     setLocking(false);
+  }
+
+  async function confirmUnlock() {
+    await act("unlock", () => api(`/api/plans/${plan.id}/unlock`, { method: "POST" }));
+    setUnlocking(false);
   }
 
   async function confirmDelete() {
@@ -410,7 +432,13 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
                     }
                   : undefined
               }
+              onUnlock={canUnlock ? () => setUnlocking(true) : undefined}
             />
+            {actionError && (
+              <div className="mt-2 rounded-2xl bg-sheet px-3 py-2">
+                <ErrorText>{actionError}</ErrorText>
+              </div>
+            )}
           </section>
         </>
       )}
@@ -567,6 +595,15 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         busy={busy !== null}
         onConfirm={confirmLock}
         onCancel={() => setLocking(false)}
+      />
+      <ConfirmSheet
+        open={unlocking}
+        title="Unlock this plan?"
+        body="Voting opens again so people can be added and you can search again. Votes so far are kept. If you already shared the result, tell the group it may change."
+        confirmLabel={busy === "unlock" ? "Unlocking…" : "Unlock"}
+        busy={busy !== null}
+        onConfirm={confirmUnlock}
+        onCancel={() => setUnlocking(false)}
       />
       <ConfirmSheet
         open={deleting}

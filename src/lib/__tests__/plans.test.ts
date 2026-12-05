@@ -81,6 +81,38 @@ describe("Plans", () => {
     expect(v.lockedPlaceId).toBe(pick);
   });
 
+  it("lets the creator unlock before the deadline to add people and search again", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    const { shortlist } = await plans.search(plan.id, creator, deps());
+    await plans.vote(plan.id, friend, shortlist[2].placeId, true);
+    await plans.lock(plan.id, creator);
+
+    await expect(plans.unlock(plan.id, friend)).rejects.toThrow(/creator/);
+    const reopened = await plans.unlock(plan.id, creator);
+    expect(reopened.status).toBe("open");
+    expect(reopened.lockedPlaceId).toBeNull();
+
+    const v = await plans.view(plan.id, friend);
+    expect(v.shortlist).toHaveLength(shortlist.length); // shortlist kept
+    expect(v.votes[shortlist[2].placeId]).toEqual([friend.deviceId]); // votes kept
+    await plans.addPerson(plan.id, creator, { name: "Ali", loc: { lat: 3.2, lng: 101.6 }, label: "", self: false });
+    await plans.search(plan.id, creator, deps());
+    expect((await plans.unlock(plan.id, creator)).status).toBe("open"); // no-op when already open
+  });
+
+  it("won't unlock once the deadline has passed", async () => {
+    const { plans, advance } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    await plans.search(plan.id, creator, deps());
+    await plans.lock(plan.id, creator);
+    advance(7 * 3600_000); // past the 18:30 MYT deadline
+    await expect(plans.unlock(plan.id, creator)).rejects.toThrow(/deadline/);
+    expect((await plans.view(plan.id, friend)).status).toBe("locked");
+  });
+
   it("only lets the creator add other people, and caps at 10", async () => {
     const { plans } = setup();
     const plan = await newPlan(plans);
