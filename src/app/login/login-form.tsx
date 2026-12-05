@@ -58,8 +58,11 @@ export function LoginForm() {
         <input
           value={passcode}
           onChange={(e) => setPasscode(e.target.value)}
-          type="password"
-          autoComplete="current-password"
+          type="text"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="From the group chat"
           className={input}
           required
