@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ArrowRight } from "@/components/icons";
 import { Button, ErrorText } from "@/components/ui";
 
 export function LoginForm() {
@@ -33,35 +34,41 @@ export function LoginForm() {
     }
   }
 
+  const input =
+    "min-h-[50px] rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-medium text-ink outline-none placeholder:text-muted focus:border-brand-teh";
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Your name</span>
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-3 rounded-[28px] bg-sheet p-5 text-ink shadow-[0_20px_50px_rgba(90,25,5,0.35)]"
+    >
+      <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+        Your name
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="nickname"
           placeholder="What the group calls you"
           maxLength={24}
-          className="min-h-12 rounded-2xl border border-line bg-card px-4 text-base outline-none focus:border-accent"
+          className={input}
           required
         />
       </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Group passcode</span>
+      <label className="flex flex-col gap-1.5 text-[13px] font-bold">
+        Group passcode
         <input
           value={passcode}
           onChange={(e) => setPasscode(e.target.value)}
           type="password"
           autoComplete="current-password"
           placeholder="From the group chat"
-          className="min-h-12 rounded-2xl border border-line bg-card px-4 text-base outline-none focus:border-accent"
+          className={input}
           required
         />
       </label>
       <ErrorText>{error}</ErrorText>
-      <Button type="submit" disabled={busy}>
-        {busy ? "Checking…" : "Let me in"}
+      <Button type="submit" variant="inverse" size="lg" disabled={busy} className="mt-1">
+        {busy ? "Checking…" : "Jom masuk"}
+        {!busy && <ArrowRight size={20} className="text-inverse-icon" />}
       </Button>
     </form>
   );

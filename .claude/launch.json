@@ -3,9 +3,15 @@
   "configurations": [
     { "name": "jumpa-sini", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
     {
+      "name": "jumpa-sini-test",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["GROUP_PASSCODE=local-test-pass", "GOOGLE_MOCK=1", "npx", "next", "dev", "-p", "3002"],
+      "port": 3002
+    },
+    {
       "name": "jumpa-sini-static",
       "runtimeExecutable": "env",
-      "runtimeArgs": ["NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY=", "GOOGLE_MOCK=1", "npx", "next", "dev", "-p", "3001"],
+      "runtimeArgs": ["GROUP_PASSCODE=local-test-pass", "NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY=", "GOOGLE_MOCK=1", "npx", "next", "dev", "-p", "3001"],
       "port": 3001
     }
   ]
