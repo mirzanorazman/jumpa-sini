@@ -5,7 +5,17 @@ import { ExternalLink, Star } from "./icons";
 import { Sheet, buttonClass } from "./ui";
 
 /** Photo and Google Maps link for one place. The photo only loads while the sheet is open (Sheet renders nothing when closed). */
-export function PlaceDetailSheet({ place, open, onClose }: { place: ShortlistPlace | null; open: boolean; onClose: () => void }) {
+export function PlaceDetailSheet({
+  planId,
+  place,
+  open,
+  onClose,
+}: {
+  planId: string;
+  place: ShortlistPlace | null;
+  open: boolean;
+  onClose: () => void;
+}) {
   if (!place) return null;
   return (
     <Sheet open={open} onClose={onClose} title={place.name}>
@@ -27,7 +37,7 @@ export function PlaceDetailSheet({ place, open, onClose }: { place: ShortlistPla
           <figure>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`/api/photo?name=${encodeURIComponent(place.photo.name)}`}
+              src={`/api/plans/${planId}/photo?name=${encodeURIComponent(place.photo.name)}`}
               alt={place.name}
               className="aspect-[4/3] w-full rounded-[20px] bg-line object-cover"
             />

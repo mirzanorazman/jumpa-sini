@@ -534,6 +534,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         </div>
       </Sheet>
       <PlaceDetailSheet
+        planId={plan.id}
         place={plan.shortlist.find((p) => p.placeId === detailId) ?? null}
         open={detailId !== null}
         onClose={() => setDetailId(null)}

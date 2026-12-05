@@ -1,4 +1,5 @@
 import { pickWinner } from "./fairness";
+import { enforce } from "./ratelimit";
 import { roundLocation } from "./geo";
 import { defaultDeadline, mytToDate, planTtlSeconds } from "./meals";
 import { type SearchDeps, findPlaces } from "./search";
@@ -9,6 +10,8 @@ import type { Kind, LatLng, Meal, Person, Plan, PlanView } from "./types";
 
 export const MAX_PEOPLE = 10;
 export const MAX_SEARCHES = 5;
+/** Open plans across the whole group. Keeps storage and the home list bounded. */
+export const MAX_PLANS = 30;
 
 export class PlanError extends Error {
   constructor(
@@ -58,6 +61,10 @@ export class Plans {
     input: { meal: Meal; date: string; time: string; kind: Kind; cuisine: string; includeNonHalal: boolean },
     by: Session,
   ): Promise<Plan> {
+    await enforce(this.store, "createPlan", by.deviceId, "You've made a lot of plans this hour. Try again later.", this.now().getTime());
+    if ((await this.liveIds()).length >= MAX_PLANS) {
+      throw new PlanError(`There are already ${MAX_PLANS} plans. Delete an old one first.`, 429);
+    }
     const mealAt = mytToDate(input.date, input.time);
     if (mealAt.getTime() < this.now().getTime() - 30 * 60_000) throw new PlanError("That time has already passed.");
     if (mealAt.getTime() > this.now().getTime() + 60 * 24 * 3600_000) throw new PlanError("Plan at most 60 days ahead.");
@@ -82,6 +89,17 @@ export class Plans {
     await this.savePlan(plan);
     await this.store.sadd(K.index, plan.id);
     return plan;
+  }
+
+  /** Plan ids still in storage; drops expired ones from the index. */
+  private async liveIds(): Promise<string[]> {
+    const ids = await this.store.smembers(K.index);
+    const live: string[] = [];
+    for (const id of ids) {
+      if (await this.store.get<Plan>(K.plan(id))) live.push(id);
+      else await this.store.srem(K.index, id);
+    }
+    return live;
   }
 
   async rev(id: string): Promise<number> {
@@ -215,12 +233,13 @@ export class Plans {
     await this.bump(plan);
   }
 
-  async search(id: string, deps: Omit<SearchDeps, "store">) {
+  async search(id: string, me: Session, deps: Omit<SearchDeps, "store">) {
     let plan = await this.load(id);
     if (plan.status !== "open") throw new PlanError("This plan is locked.");
     if (plan.searchCount >= MAX_SEARCHES) throw new PlanError(`Max ${MAX_SEARCHES} searches per plan.`);
     const people = await this.people(id);
     if (people.length === 0) throw new PlanError("Add at least one person first.");
+    await enforce(this.store, "search", me.deviceId, "You've run a lot of searches this hour. Try again later.", this.now().getTime());
     if (!(await this.store.setnx(K.searching(id), 1, 30))) throw new PlanError("Someone's already searching…", 409);
     try {
       const { shortlist, note } = await findPlaces(plan, people, { ...deps, store: this.store, now: this.now });
@@ -240,6 +259,12 @@ export class Plans {
     } finally {
       await this.store.del(K.searching(id));
     }
+  }
+
+  /** Is this photo on the plan's shortlist? Only those may be fetched (and billed). */
+  async hasPhoto(id: string, name: string): Promise<boolean> {
+    const plan = await this.load(id);
+    return plan.shortlist.some((p) => p.photo?.name === name);
   }
 
   async lock(id: string, me: Session) {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSession } from "./auth";
 import { GoogleError } from "./google";
 import { PlanError, Plans } from "./plans";
+import { RateLimitError } from "./ratelimit";
 import { SearchBudgetError } from "./search";
 import type { Session } from "./session";
 import { getStore } from "./store";
@@ -25,6 +26,7 @@ export function authed<C>(fn: (req: Request, s: Session, ctx: C) => Promise<Resp
 
 export function errorResponse(e: unknown) {
   if (e instanceof PlanError) return NextResponse.json({ error: e.message }, { status: e.status });
+  if (e instanceof RateLimitError) return NextResponse.json({ error: e.message }, { status: 429 });
   if (e instanceof SearchBudgetError) return NextResponse.json({ error: e.message }, { status: 429 });
   if (e instanceof z.ZodError) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   if (e instanceof GoogleError) {

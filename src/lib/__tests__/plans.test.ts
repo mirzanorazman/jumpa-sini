@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PEOPLE, MAX_SEARCHES, Plans } from "../plans";
+import { MAX_PEOPLE, MAX_PLANS, MAX_SEARCHES, Plans } from "../plans";
+import { LIMITS, RateLimitError } from "../ratelimit";
 import { MemoryStore } from "../store";
 import type { RawPlace } from "../types";
 
@@ -46,7 +47,7 @@ describe("Plans", () => {
     await plans.addPerson(plan.id, friend, { loc: { lat: 3.07, lng: 101.52 }, label: "Shah Alam", self: true });
     await plans.addPerson(plan.id, creator, { name: "Ali", loc: { lat: 3.2, lng: 101.6 }, label: "Kepong", self: false });
 
-    const searched = await plans.search(plan.id, deps());
+    const searched = await plans.search(plan.id, creator, deps());
     expect(searched.shortlist).toHaveLength(8);
     const [first, , third] = searched.shortlist.map((s) => s.placeId);
 
@@ -70,7 +71,7 @@ describe("Plans", () => {
     const { plans, advance } = setup();
     const plan = await newPlan(plans);
     await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
-    const { shortlist } = await plans.search(plan.id, deps());
+    const { shortlist } = await plans.search(plan.id, creator, deps());
     const pick = shortlist[4].placeId;
     await plans.vote(plan.id, friend, pick, true);
     expect((await plans.view(plan.id, friend)).status).toBe("open");
@@ -118,17 +119,17 @@ describe("Plans", () => {
     const { plans } = setup();
     const plan = await newPlan(plans);
     await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
-    await plans.search(plan.id, deps(12));
+    await plans.search(plan.id, creator, deps(12));
     const v1 = await plans.view(plan.id, friend);
     const kept = v1.shortlist[0].placeId;
     await plans.vote(plan.id, friend, kept, true);
     // Someone joins (new midpoint → not a cache hit); new results don't include the voted place.
     await plans.addPerson(plan.id, creator, { loc: { lat: 3.2, lng: 101.7 }, label: "", self: true });
-    await plans.search(plan.id, { ...deps(3), textSearch: async () => raw(3).map((p) => ({ ...p, id: `q${p.id}` })) });
+    await plans.search(plan.id, creator, { ...deps(3), textSearch: async () => raw(3).map((p) => ({ ...p, id: `q${p.id}` })) });
     const v2 = await plans.view(plan.id, friend);
     expect(Object.keys(v2.votes)).toHaveLength(0);
-    for (let i = 2; i < MAX_SEARCHES; i++) await plans.search(plan.id, deps());
-    await expect(plans.search(plan.id, deps())).rejects.toThrow(/Max/);
+    for (let i = 2; i < MAX_SEARCHES; i++) await plans.search(plan.id, creator, deps());
+    await expect(plans.search(plan.id, creator, deps())).rejects.toThrow(/Max/);
   });
 
   it("expires plans 2 days after the meal and drops them from the list", async () => {
@@ -148,5 +149,60 @@ describe("Plans", () => {
         creator,
       ),
     ).rejects.toThrow(/passed/);
+  });
+});
+
+describe("Plans abuse limits", () => {
+  const input = { meal: "dinner", date: "2026-12-04", time: "19:30", kind: "restaurant", cuisine: "any", includeNonHalal: false } as const;
+  const device = (i: number) => ({ deviceId: `dev-${i}`, name: `D${i}`, pv: "", iat: 0 });
+
+  it("limits plan creation per device per hour", async () => {
+    const { plans, advance } = setup();
+    for (let i = 0; i < LIMITS.createPlan.max; i++) await plans.create(input, creator);
+    await expect(plans.create(input, creator)).rejects.toBeInstanceOf(RateLimitError);
+    await plans.create(input, friend); // other people unaffected
+    advance(3600_000);
+    await plans.create(input, creator);
+  });
+
+  it("caps open plans for the whole group, and frees slots as plans expire", async () => {
+    const { plans, advance } = setup();
+    for (let i = 0; i < MAX_PLANS; i++) await plans.create(input, device(i));
+    await expect(plans.create(input, device(999))).rejects.toThrow(/Delete an old one/);
+    advance(3 * 24 * 3600_000); // all expired
+    await plans.create({ ...input, date: "2026-12-08" }, device(999));
+  });
+
+  it("limits searches per device across plans", async () => {
+    const { plans } = setup();
+    const n = Math.ceil(LIMITS.search.max / MAX_SEARCHES) + 1;
+    let blocked = false;
+    for (let p = 0; p < n && !blocked; p++) {
+      const plan = await plans.create(input, device(p));
+      await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+      for (let i = 0; i < MAX_SEARCHES; i++) {
+        try {
+          await plans.search(plan.id, friend, deps());
+        } catch (e) {
+          expect(e).toBeInstanceOf(RateLimitError);
+          blocked = true;
+          break;
+        }
+      }
+    }
+    expect(blocked).toBe(true);
+  });
+
+  it("only knows photos that are on the plan's shortlist", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    const withPhoto = async () =>
+      raw(12).map((p) => ({ ...p, photos: [{ name: `places/${p.id}/photos/ph1` }] }));
+    await plans.search(plan.id, creator, { ...deps(), textSearch: withPhoto });
+    const { shortlist } = await plans.view(plan.id, friend);
+    expect(await plans.hasPhoto(plan.id, shortlist[0].photo!.name)).toBe(true);
+    expect(await plans.hasPhoto(plan.id, "places/made-up/photos/x")).toBe(false);
+    await expect(plans.hasPhoto("nope", "places/a/photos/b")).rejects.toThrow(/expired/);
   });
 });
