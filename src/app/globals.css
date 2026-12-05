@@ -21,6 +21,8 @@
   --place-pin: #2a130a;
   --place-pin-ink: #fff6ee;
   --danger: #b91c1c;
+  --warn: #8f4f00;
+  --warn-soft: #fff0d6;
 }
 
 :root[data-theme="dark"] {
@@ -43,6 +45,8 @@
   --place-pin: #fff6ee;
   --place-pin-ink: #2a130a;
   --danger: #f87171;
+  --warn: #f6b556;
+  --warn-soft: #3d2208;
 }
 
 @theme inline {
@@ -63,6 +67,8 @@
   --color-place-pin: var(--place-pin);
   --color-place-pin-ink: var(--place-pin-ink);
   --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --color-brand-cili: #d2410f;
   --color-brand-teh: #ff7a2e;
   --color-brand-kuih: #ffb27a;

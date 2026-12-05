@@ -1,12 +1,14 @@
 "use client";
 
-import { AdvancedMarker, Map, Pin } from "@vis.gl/react-google-maps";
+import { AdvancedMarker, ColorScheme, Map, Pin } from "@vis.gl/react-google-maps";
 import { useState } from "react";
 import { AREAS } from "@/lib/areas";
 import { BROWSER_KEY, MAP_ID } from "@/lib/client";
 import type { LatLng } from "@/lib/types";
+import { Check, Locate } from "./icons";
 import { PlaceSearch } from "./place-search";
-import { Button, ErrorText, Sheet } from "./ui";
+import { useTheme } from "./theme";
+import { Button, Chip, ErrorText, Sheet } from "./ui";
 
 export type LocationInput = { name?: string; loc: LatLng; label: string };
 
@@ -27,6 +29,8 @@ export function LocationSheet({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
+  const { resolved } = useTheme();
+  const scheme = resolved === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT;
 
   function pick(l: LatLng, lbl: string) {
     setLoc(l);
@@ -76,41 +80,38 @@ export function LocationSheet({
             onChange={(e) => setName(e.target.value)}
             placeholder="Their name"
             maxLength={24}
-            className="min-h-12 rounded-2xl border border-line bg-card px-4 text-base outline-none focus:border-accent"
+            className="min-h-12 rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-medium text-ink outline-none focus:border-brand-teh"
           />
         )}
 
         {!forOther && (
           <Button variant="secondary" onClick={gps} disabled={locating}>
-            {locating ? "Locating…" : "📍 Use my GPS"}
+            <Locate size={18} className="text-hot" />
+            {locating ? "Locating…" : "Use my GPS"}
           </Button>
         )}
 
         {BROWSER_KEY && <PlaceSearch onPick={pick} />}
 
         <div>
-          <p className="mb-2 text-xs font-semibold text-muted">Or pick an area</p>
+          <p className="mb-2 text-[13px] font-bold text-muted">Or pick an area</p>
           <div className="flex flex-wrap gap-1.5">
             {AREAS.map((a) => (
-              <button
-                key={a.name}
-                onClick={() => pick(a.loc, a.name)}
-                className={`min-h-9 rounded-full border px-3 text-sm ${
-                  label === a.name ? "border-accent bg-accent text-accent-ink" : "border-line bg-card"
-                }`}
-              >
+              <Chip key={a.name} active={label === a.name} onClick={() => pick(a.loc, a.name)}>
                 {a.name}
-              </button>
+              </Chip>
             ))}
           </div>
         </div>
 
         {BROWSER_KEY && (
           <div>
-            <p className="mb-2 text-xs font-semibold text-muted">Or tap the map to drop a pin</p>
-            <div className="h-56 overflow-hidden rounded-2xl border border-line">
+            <p className="mb-2 text-[13px] font-bold text-muted">Or tap the map to drop a pin</p>
+            <div className="h-56 overflow-hidden rounded-[20px] border border-line">
               <Map
+                key={scheme}
                 mapId={MAP_ID}
+                colorScheme={scheme}
                 defaultCenter={{ lat: 3.1, lng: 101.65 }}
                 defaultZoom={10}
                 gestureHandling="greedy"
@@ -123,7 +124,7 @@ export function LocationSheet({
               >
                 {loc && (
                   <AdvancedMarker position={loc}>
-                    <Pin background="#0f766e" borderColor="#fff" glyphColor="#fff" />
+                    <Pin background="#D2410F" borderColor="#fff" glyphColor="#fff" />
                   </AdvancedMarker>
                 )}
               </Map>
@@ -132,14 +133,17 @@ export function LocationSheet({
         )}
 
         {loc && (
-          <p className="rounded-2xl bg-accent-soft px-4 py-3 text-sm">
-            ✓ <span className="font-semibold">{label}</span>
-            <span className="block text-xs text-muted">Saved to ~500 m only. Deleted when the plan expires.</span>
+          <p className="flex items-start gap-2.5 rounded-[18px] bg-chip px-4 py-3 text-sm text-chip-ink">
+            <Check size={18} className="mt-0.5 shrink-0" />
+            <span>
+              <span className="font-bold">{label}</span>
+              <span className="block text-xs opacity-80">Saved to ~500 m only. Deleted when the plan expires.</span>
+            </span>
           </p>
         )}
 
         <ErrorText>{error}</ErrorText>
-        <Button onClick={submit} disabled={busy || !loc}>
+        <Button size="lg" onClick={submit} disabled={busy || !loc} className="w-full">
           {busy ? "Saving…" : forOther ? "Add to plan" : "Use this location"}
         </Button>
       </div>

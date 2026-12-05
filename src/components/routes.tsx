@@ -31,11 +31,13 @@ export function RouteLines({
   );
 }
 
-export function MidpointRing({ at }: { at: Pt }) {
+/** Dashed ring at the people's midpoint. `r` is cosmetic (~ the 3 km search ring at the current zoom), clamped to 40–90 px. */
+export function MidpointRing({ at, r = 62 }: { at: Pt; r?: number }) {
+  const radius = Math.min(90, Math.max(40, r));
   return (
     <g>
-      <circle cx={at.x} cy={at.y} r={62} fill="#FF6A24" opacity={0.1} />
-      <circle cx={at.x} cy={at.y} r={62} fill="none" stroke="#E2501C" strokeWidth={2} strokeDasharray="4 6" />
+      <circle cx={at.x} cy={at.y} r={radius} fill="#FF6A24" opacity={0.1} />
+      <circle cx={at.x} cy={at.y} r={radius} fill="none" stroke="#E2501C" strokeWidth={2} strokeDasharray="4 6" />
       <circle cx={at.x} cy={at.y} r={5} fill="#E2501C" />
     </g>
   );
