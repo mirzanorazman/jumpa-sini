@@ -113,6 +113,65 @@ describe("Plans", () => {
     expect((await plans.view(plan.id, friend)).status).toBe("locked");
   });
 
+  it("lets the creator change where and craving, which clears the shortlist and votes", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    const { shortlist } = await plans.search(plan.id, creator, deps());
+    await plans.vote(plan.id, friend, shortlist[0].placeId, true);
+
+    const settings = { kind: "cafe" as const, cuisine: "western", includeNonHalal: true };
+    await expect(plans.editPlan(plan.id, friend, settings)).rejects.toThrow(/creator/);
+    await expect(plans.editPlan(plan.id, creator, { ...settings, cuisine: "nope" })).rejects.toThrow(/craving/i);
+
+    const edited = await plans.editPlan(plan.id, creator, settings);
+    expect(edited).toMatchObject({ kind: "cafe", cuisine: "western", includeNonHalal: false }); // halal switch is restaurant-only
+    expect(edited.shortlist).toEqual([]);
+    expect(edited.searchCount).toBe(1); // not reset
+
+    const v = await plans.view(plan.id, friend);
+    expect(v.people).toHaveLength(1); // people stay
+    expect(v.votes).toEqual({});
+    expect(v.shortlist).toEqual([]);
+  });
+
+  it("leaves the shortlist alone when nothing actually changed", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    await plans.search(plan.id, creator, deps());
+    const same = await plans.editPlan(plan.id, creator, { kind: "restaurant", cuisine: "any", includeNonHalal: false });
+    expect(same.shortlist).toHaveLength(8);
+  });
+
+  it("won't change settings on a locked plan, or when no searches are left to redo results", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    for (let i = 0; i < MAX_SEARCHES; i++) await plans.search(plan.id, creator, deps());
+    const cafe = { kind: "cafe" as const, cuisine: "any", includeNonHalal: false };
+    await expect(plans.editPlan(plan.id, creator, cafe)).rejects.toThrow(/searches left/);
+    await plans.lock(plan.id, creator);
+    await expect(plans.editPlan(plan.id, creator, cafe)).rejects.toThrow(/locked/);
+  });
+
+  it("throws away a search whose settings changed while it ran", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.1, lng: 101.6 }, label: "", self: true });
+    const slow = {
+      ...deps(),
+      textSearch: async () => {
+        await plans.editPlan(plan.id, creator, { kind: "cafe", cuisine: "any", includeNonHalal: false });
+        return raw(12);
+      },
+    };
+    await expect(plans.search(plan.id, creator, slow)).rejects.toThrow(/changed/);
+    const v = await plans.view(plan.id, friend);
+    expect(v.shortlist).toEqual([]);
+    expect(v.searchCount).toBe(0);
+  });
+
   it("only lets the creator add other people, and caps at 10", async () => {
     const { plans } = setup();
     const plan = await newPlan(plans);

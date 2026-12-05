@@ -24,6 +24,7 @@ import type { LatLng, Person } from "@/lib/types";
 import { toggleVote } from "@/lib/votes";
 import { PeoplePanel, notInResults } from "./people-panel";
 import { SearchCard } from "./search-card";
+import { EditPlanSheet } from "./edit-plan-sheet";
 import { LockedCard } from "./locked-card";
 import { SharePlanCard, ShareSheet } from "./share-ui";
 import { usePlan, type View } from "./use-plan";
@@ -110,6 +111,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const [deleting, setDeleting] = useState(false);
   const [locking, setLocking] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(isNew);
@@ -355,6 +357,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
     onRemove: (p: Person) => (setPeopleOpen(false), setRemoving(p)),
     onSearch: runSearch,
     onDelete: () => (setPeopleOpen(false), setDeleting(true)),
+    onEditPlan: () => (setPeopleOpen(false), setEditing(true)),
   };
 
   return (
@@ -570,6 +573,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
           />
         </div>
       </Sheet>
+      {editing && <EditPlanSheet plan={plan} onClose={() => setEditing(false)} onSaved={reload} />}
       <PlaceDetailSheet
         planId={plan.id}
         place={plan.shortlist.find((p) => p.placeId === detailId) ?? null}

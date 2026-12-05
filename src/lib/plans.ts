@@ -1,7 +1,7 @@
 import { pickWinner } from "./fairness";
 import { enforce } from "./ratelimit";
 import { roundLocation } from "./geo";
-import { defaultDeadline, mytToDate, planTtlSeconds } from "./meals";
+import { CUISINES, defaultDeadline, mytToDate, planTtlSeconds } from "./meals";
 import { type SearchDeps, findPlaces } from "./search";
 import { OUTSIDE_SERVICE_AREA, inServiceArea } from "./service-area";
 import type { Session } from "./session";
@@ -20,6 +20,12 @@ export class PlanError extends Error {
   ) {
     super(message);
   }
+}
+
+export type PlanSettings = Pick<Plan, "kind" | "cuisine" | "includeNonHalal">;
+
+function sameSettings(a: PlanSettings, b: PlanSettings) {
+  return a.kind === b.kind && a.cuisine === b.cuisine && a.includeNonHalal === b.includeNonHalal;
 }
 
 const K = {
@@ -243,7 +249,9 @@ export class Plans {
     if (!(await this.store.setnx(K.searching(id), 1, 30))) throw new PlanError("Someone's already searching…", 409);
     try {
       const { shortlist, note } = await findPlaces(plan, people, { ...deps, store: this.store, now: this.now });
+      const asked = plan;
       plan = await this.load(id); // re-read in case of concurrent edits
+      if (!sameSettings(asked, plan)) throw new PlanError("The plan's settings changed while searching. Search again.", 409);
       plan.shortlist = shortlist;
       plan.searchNote = note;
       plan.searchedAt = this.now().toISOString();
@@ -278,6 +286,27 @@ export class Plans {
       plan.shortlist.map((p) => p.placeId),
       byPlace,
     );
+    await this.savePlan(plan);
+    return plan;
+  }
+
+  /** Change Where / Craving. Results for the old settings no longer apply, so the shortlist and votes go. */
+  async editPlan(id: string, me: Session, input: PlanSettings) {
+    const plan = await this.load(id);
+    if (plan.createdBy !== me.deviceId) throw new PlanError("Only the plan creator can change the plan.", 403);
+    if (plan.status !== "open") throw new PlanError("This plan is locked. Unlock it first.");
+    if (!CUISINES.some((c) => c.key === input.cuisine)) throw new PlanError("Pick a craving from the list.");
+    const next: PlanSettings = {
+      kind: input.kind,
+      cuisine: input.cuisine,
+      includeNonHalal: input.kind === "restaurant" && input.includeNonHalal,
+    };
+    if (sameSettings(plan, next)) return plan;
+    if (plan.shortlist.length && plan.searchCount >= MAX_SEARCHES) {
+      throw new PlanError("No searches left, so changing this would leave the plan with no places.");
+    }
+    Object.assign(plan, next, { shortlist: [], searchNote: null, searchedAt: null });
+    await this.store.del(K.votes(id));
     await this.savePlan(plan);
     return plan;
   }

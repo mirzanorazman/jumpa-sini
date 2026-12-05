@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Clock, Close, MealIcon } from "@/components/icons";
+import { PlaceOptions, type PlaceSettings } from "@/components/place-options";
 import { StaticMapBackdrop } from "@/components/static-map";
 import { Button, Chip, ErrorText } from "@/components/ui";
 import { api } from "@/lib/client";
-import { CUISINES, MEALS, addDays, formatClock, type planDefaults } from "@/lib/meals";
-import type { Kind, Meal } from "@/lib/types";
+import { MEALS, addDays, formatClock, type planDefaults } from "@/lib/meals";
+import type { Meal } from "@/lib/types";
 
 function dayLabel(date: string, today: string) {
   if (date === today) return "Today";
@@ -29,9 +30,7 @@ export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefa
   const [meal, setMeal] = useState<Meal>(defaults.meal);
   const [date, setDate] = useState(defaults.date);
   const [time, setTime] = useState(defaults.time);
-  const [kind, setKind] = useState<Kind>("restaurant");
-  const [cuisine, setCuisine] = useState("any");
-  const [includeNonHalal, setIncludeNonHalal] = useState(false);
+  const [place, setPlace] = useState<PlaceSettings>({ kind: "restaurant", cuisine: "any", includeNonHalal: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -46,7 +45,7 @@ export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefa
     try {
       const { id } = await api<{ id: string }>("/api/plans", {
         method: "POST",
-        json: { meal, date, time, kind, cuisine, includeNonHalal: kind === "restaurant" && includeNonHalal },
+        json: { meal, date, time, ...place, includeNonHalal: place.kind === "restaurant" && place.includeNonHalal },
       });
       router.replace(`/p/${id}?new=1`);
     } catch (e) {
@@ -114,59 +113,7 @@ export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefa
             </label>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <span className={label}>Where</span>
-            <div className="grid grid-cols-2 gap-1 rounded-[18px] bg-chip/60 p-1">
-              {(["cafe", "restaurant"] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setKind(k)}
-                  aria-pressed={kind === k}
-                  className={`min-h-11 rounded-[14px] text-[15px] ${
-                    kind === k ? "bg-card font-bold text-ink shadow-[0_2px_8px_rgba(90,25,5,0.12)]" : "font-semibold text-muted"
-                  }`}
-                >
-                  {k === "cafe" ? "Cafe" : "Restaurant"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className={label}>Craving</span>
-            <div className="flex flex-wrap gap-1.5">
-              {CUISINES.map((c) => (
-                <Chip key={c.key} active={cuisine === c.key} onClick={() => setCuisine(c.key)}>
-                  {c.label}
-                </Chip>
-              ))}
-            </div>
-          </div>
-
-          {kind === "restaurant" && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={includeNonHalal}
-              onClick={() => setIncludeNonHalal((v) => !v)}
-              className="flex items-center justify-between gap-3 rounded-[18px] border border-line bg-card px-3.5 py-3 text-left"
-            >
-              <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-bold">Include non-halal places</span>
-                <span className="text-xs text-muted">
-                  {includeNonHalal ? "All restaurants, for this plan only." : "Off: halal-leaning search. Not JAKIM-verified."}
-                </span>
-              </span>
-              <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${includeNonHalal ? "bg-brand-cili" : "bg-line"}`}>
-                <span
-                  className={`absolute top-[3px] size-[22px] rounded-full bg-white shadow transition-all ${
-                    includeNonHalal ? "left-[23px]" : "left-[3px]"
-                  }`}
-                />
-              </span>
-            </button>
-          )}
+          <PlaceOptions value={place} onChange={setPlace} />
 
           <ErrorText>{error}</ErrorText>
           <div className="sticky bottom-[max(env(safe-area-inset-bottom),12px)] mt-auto pt-2">

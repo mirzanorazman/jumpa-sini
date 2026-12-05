@@ -16,15 +16,19 @@ export function notInResults(plan: View): Person[] {
   return plan.people.filter((p) => !(p.id in travel));
 }
 
-export function planMeta(plan: View) {
+/** "Restaurant · Malay · halal-leaning" */
+export function placeSummary(plan: Pick<View, "kind" | "cuisine" | "includeNonHalal">) {
   return [
     plan.kind === "cafe" ? "Cafe" : "Restaurant",
     plan.cuisine !== "any" ? cuisineLabel(plan.cuisine) : "",
     plan.kind === "restaurant" ? (plan.includeNonHalal ? "incl. non-halal" : "halal-leaning") : "",
-    `by ${plan.createdByName}`,
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+export function planMeta(plan: View) {
+  return `${placeSummary(plan)} · by ${plan.createdByName}`;
 }
 
 function addedByName(plan: View, person: Person, myId: string) {
@@ -45,6 +49,7 @@ export function PeoplePanel({
   onRemove,
   onSearch,
   onDelete,
+  onEditPlan,
   showTitle,
 }: {
   plan: View;
@@ -56,6 +61,8 @@ export function PeoplePanel({
   onRemove: (person: Person) => void;
   onSearch: () => void;
   onDelete?: () => void;
+  /** Creator only, while open. */
+  onEditPlan?: () => void;
   showTitle: boolean;
 }) {
   const isOpen = plan.status === "open";
@@ -63,6 +70,7 @@ export function PeoplePanel({
   const canAddOthers = plan.you.isCreator && isOpen;
   const searchesLeft = MAX_SEARCHES - plan.searchCount;
   const missing = notInResults(plan);
+  const canEdit = plan.you.isCreator && isOpen && onEditPlan;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -71,8 +79,21 @@ export function PeoplePanel({
           <h2 className="font-display text-[26px] leading-tight font-extrabold tracking-tight">
             Siapa ikut? · {plan.people.length}
           </h2>
-          <p className="text-[13px] text-muted">{planMeta(plan)}</p>
+          <p className="text-[13px] text-muted">{canEdit ? `by ${plan.createdByName}` : planMeta(plan)}</p>
         </div>
+      )}
+      {canEdit && (
+        <button
+          type="button"
+          onClick={onEditPlan}
+          className="flex min-h-14 items-center gap-3 rounded-[16px] border border-line bg-card px-3.5 py-2 text-left active:scale-[0.98]"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[11px] font-bold tracking-wide text-muted uppercase">Where &amp; craving</span>
+            <span className="truncate text-[14px] font-bold">{placeSummary(plan)}</span>
+          </span>
+          <span className="shrink-0 text-[14px] font-bold text-hot">Change</span>
+        </button>
       )}
       {isOpen && (
         <span className="self-start rounded-full bg-chip px-3 py-1 text-[12px] font-bold text-chip-ink">
