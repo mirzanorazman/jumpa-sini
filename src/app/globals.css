@@ -1,48 +1,94 @@
 @import "tailwindcss";
 
+/* v2 tokens. Light by default; [data-theme="dark"] is set by the inline theme script. See docs/superpowers/specs/2026-12-05-ui-v2-design.md §5.2, §5.6. */
 :root {
-  --bg: #f6f4ef;
+  color-scheme: light;
+  --bg: #fff6ee;
+  --sheet: #fff6ee;
   --card: #ffffff;
-  --ink: #1c1917;
-  --muted: #78716c;
-  --line: #e7e5e4;
-  --accent: #0f766e;
-  --accent-ink: #ffffff;
-  --accent-soft: #ccfbf1;
-  --warn: #b45309;
+  --ink: #2a130a;
+  --muted: #7a5544;
+  --line: #f1dfd0;
+  --chip: #ffe3cf;
+  --chip-ink: #9a2a0c;
+  --ok: #0b6b49;
+  --hot: #b5300f;
+  --inverse: #2a130a;
+  --inverse-ink: #fff6ee;
+  --inverse-icon: #ffb27a;
+  --pill: #fff6ee;
+  --pill-shadow: 0 6px 20px rgba(90, 25, 5, 0.15);
+  --place-pin: #2a130a;
+  --place-pin-ink: #fff6ee;
   --danger: #b91c1c;
-  --win: #fef3c7;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c0a09;
-    --card: #1c1917;
-    --ink: #f5f5f4;
-    --muted: #a8a29e;
-    --line: #292524;
-    --accent: #2dd4bf;
-    --accent-ink: #042f2e;
-    --accent-soft: #134e4a;
-    --warn: #fbbf24;
-    --danger: #f87171;
-    --win: #422006;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1f0e07;
+  --sheet: #2a130a;
+  --card: #36190d;
+  --ink: #fff6ee;
+  --muted: #c9a48f;
+  --line: #4a2616;
+  --chip: #5a2310;
+  --chip-ink: #ffd3b3;
+  --ok: #4ade9b;
+  --hot: #ff8a5b;
+  --inverse: #fff6ee;
+  --inverse-ink: #2a130a;
+  --inverse-icon: #d2410f;
+  --pill: #2a130a;
+  --pill-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  --place-pin: #fff6ee;
+  --place-pin-ink: #2a130a;
+  --danger: #f87171;
 }
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-sheet: var(--sheet);
   --color-card: var(--card);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-soft: var(--accent-soft);
-  --color-warn: var(--warn);
+  --color-chip: var(--chip);
+  --color-chip-ink: var(--chip-ink);
+  --color-ok: var(--ok);
+  --color-hot: var(--hot);
+  --color-inverse: var(--inverse);
+  --color-inverse-ink: var(--inverse-ink);
+  --color-inverse-icon: var(--inverse-icon);
+  --color-pill: var(--pill);
+  --color-place-pin: var(--place-pin);
+  --color-place-pin-ink: var(--place-pin-ink);
   --color-danger: var(--danger);
-  --color-win: var(--win);
-  --font-sans: var(--font-geist-sans);
+  --color-brand-cili: #d2410f;
+  --color-brand-teh: #ff7a2e;
+  --color-brand-kuih: #ffb27a;
+  --color-kicap: #2a130a;
+  --color-santan: #fff6ee;
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-bricolage);
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(120deg, #ff7a2e 0%, #e2501c 45%, #b5300f 100%);
+}
+@utility bg-hero-gradient {
+  background-image: linear-gradient(170deg, #ffa048 0%, #ff6a24 38%, #d8431a 70%, #b5300f 100%);
+}
+@utility shadow-pill {
+  box-shadow: var(--pill-shadow);
+}
+@utility shadow-brand {
+  box-shadow: 0 10px 24px rgba(210, 65, 15, 0.35);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 html,
@@ -51,6 +97,51 @@ body {
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Animations always play, by design (spec §6.4): no prefers-reduced-motion overrides. */
+@keyframes js-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes js-draw-loop {
+  0% { stroke-dashoffset: 100; }
+  55%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes js-ring {
+  0% { transform: scale(0.2); opacity: 0.9; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes js-pop {
+  0%, 45% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.4); opacity: 1; }
+  70%, 100% { transform: scale(1); opacity: 1; }
+}
+@keyframes js-bar {
+  0% { width: 8%; }
+  100% { width: 92%; }
+}
+@keyframes js-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes js-drop {
+  0% { transform: translateY(-30px) scale(0.6); opacity: 0; }
+  70% { transform: translateY(4px) scale(1.05); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes js-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.js-route { stroke-dasharray: 100; animation: js-draw 0.9s cubic-bezier(0.6, 0, 0.3, 1) both; }
+.js-route-loop { stroke-dasharray: 100; stroke-dashoffset: 100; animation: js-draw-loop 3.2s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
+.js-ring { transform-box: fill-box; transform-origin: center; animation: js-ring 2.4s ease-out infinite; }
+.js-pop { transform-box: fill-box; transform-origin: center; animation: js-pop 3.2s ease-out infinite; }
+.js-bar { animation: js-bar 3.2s ease-in-out infinite; }
+.js-blink { animation: js-blink 1.2s ease-in-out infinite; }
+.js-drop { transform-origin: 50% 100%; animation: js-drop 0.7s 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.js-fade-in { animation: js-fade-in 0.3s ease-out both; }
 
 /* Google's Place Autocomplete element: let it fill the width. */
 gmp-place-autocomplete {
