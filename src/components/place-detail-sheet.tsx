@@ -10,17 +10,19 @@ export function PlaceDetailSheet({ place, open, onClose }: { place: ShortlistPla
   return (
     <Sheet open={open} onClose={onClose} title={place.name}>
       <div className="flex flex-col gap-3">
-        <p className="flex flex-wrap items-center gap-1 text-[14px] text-muted">
-          {place.rating != null && (
-            <>
-              <Star size={14} className="text-brand-teh" />
-              <span className="font-bold text-ink">{place.rating.toFixed(1)}</span>
-              <span>({place.reviews.toLocaleString()})</span>
-            </>
-          )}
-          {place.priceLevel != null && place.priceLevel > 0 && <span>· {"$".repeat(place.priceLevel)}</span>}
-          {place.area && <span>· {place.area}</span>}
-        </p>
+        <div className="flex flex-col gap-0.5 text-[14px] text-muted">
+          <p className="flex items-center gap-1">
+            {place.rating != null && (
+              <>
+                <Star size={14} className="text-brand-teh" />
+                <span className="font-bold text-ink">{place.rating.toFixed(1)}</span>
+                <span>({place.reviews.toLocaleString()})</span>
+              </>
+            )}
+            {place.priceLevel != null && place.priceLevel > 0 && <span>· {"$".repeat(place.priceLevel)}</span>}
+          </p>
+          {place.area && <p>{place.area}</p>}
+        </div>
         {place.photo && (
           <figure>
             {/* eslint-disable-next-line @next/next/no-img-element */}

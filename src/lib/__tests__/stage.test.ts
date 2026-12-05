@@ -59,6 +59,16 @@ describe("paths", () => {
   it("streetPath with from === to has no NaN", () => {
     expect(streetPath({ x: 5, y: 5 }, { x: 5, y: 5 }, "x")).not.toMatch(/NaN/);
   });
+  it("elbowPath can start a gap along the path, so lines begin at an avatar's edge", () => {
+    expect(elbowPath({ x: 0, y: 0 }, { x: 100, y: 100 }, 22)).toBe("M0 22 L0 50 L100 50 L100 100");
+    // First leg shorter than the gap: the start moves onto the horizontal leg.
+    expect(elbowPath({ x: 0, y: 0 }, { x: 100, y: 20 }, 22)).toBe("M12 10 L100 10 L100 20");
+    // An end gap stops short of the destination (the place pin's head).
+    expect(elbowPath({ x: 0, y: 0 }, { x: 100, y: 100 }, 22, 18)).toBe("M0 22 L0 50 L100 50 L100 82");
+    expect(elbowPath({ x: 0, y: 0 }, { x: 100, y: 100 }, 0, 60)).toBe("M0 0 L0 50 L90 50");
+    // Whole path shorter than the gap: nothing to draw.
+    expect(elbowPath({ x: 0, y: 0 }, { x: 4, y: 4 }, 22)).toBe("");
+  });
   it("elbowPath goes via the vertical midpoint", () => {
     expect(elbowPath({ x: 0, y: 0 }, { x: 100, y: 51 })).toBe("M0 0 L0 26 L100 26 L100 51");
   });

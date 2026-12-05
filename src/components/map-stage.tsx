@@ -33,6 +33,8 @@ type StageProps = {
   interactive: boolean;
   /** Pixels hidden by the bottom UI, so fitting keeps points above it. */
   padBottom: number;
+  /** Pixels hidden by the top UI (top bar by default; more when a headline sits over the map). */
+  padTop?: number;
   /** Hero gradient (multiply) over a light map: the locked-in moment. */
   hero?: boolean;
   /** Kicap 80% over the map: the search moment. */
@@ -46,7 +48,7 @@ type StageProps = {
 
 const KL = { lat: 3.1, lng: 101.65 };
 const STAGE_ID = "stage";
-const PAD = { top: 110, x: 40 };
+const PAD = { top: 110, x: 70 };
 
 /** Full-bleed map layer behind a page. Google map when a browser key exists, otherwise the static map with projected pins. */
 export function MapStage(props: StageProps) {
@@ -71,7 +73,7 @@ export function MapsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay, fadingOut, fitTo, focus }: StageProps) {
+function GoogleStage({ pins, overlay, interactive, padBottom, padTop = PAD.top, hero, darkOverlay, fadingOut, fitTo, focus }: StageProps) {
   const { resolved } = useTheme();
   const scheme = hero || resolved === "light" ? ColorScheme.LIGHT : ColorScheme.DARK;
   return (
@@ -89,8 +91,8 @@ function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay,
         keyboardShortcuts={interactive}
         className="absolute inset-0"
       >
-        <FitBounds points={fitTo} padBottom={padBottom} />
-        <KeepInView point={focus ?? null} padBottom={padBottom} />
+        <FitBounds points={fitTo} padBottom={padBottom} padTop={padTop} />
+        <KeepInView point={focus ?? null} padBottom={padBottom} padTop={padTop} />
         {!hero &&
           pins.map((p) => (
           <AdvancedMarker
@@ -114,26 +116,26 @@ function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay,
   );
 }
 
-function FitBounds({ points, padBottom }: { points: LatLng[]; padBottom: number }) {
+function FitBounds({ points, padBottom, padTop }: { points: LatLng[]; padBottom: number; padTop: number }) {
   const map = useMap();
-  const key = `${points.map((p) => `${p.lat},${p.lng}`).join("|")}#${Math.round(padBottom / 40)}`;
+  const key = `${points.map((p) => `${p.lat},${p.lng}`).join("|")}#${Math.round(padBottom / 40)}#${Math.round(padTop / 40)}`;
   useEffect(() => {
     if (!map || points.length === 0) return;
     if (points.length === 1) {
       map.setCenter(points[0]);
       map.setZoom(13);
-      map.panBy(0, Math.round(padBottom / 2 - PAD.top / 2));
+      map.panBy(0, Math.round(padBottom / 2 - padTop / 2));
       return;
     }
     const b = new google.maps.LatLngBounds();
     points.forEach((p) => b.extend(p));
-    map.fitBounds(b, { top: PAD.top, bottom: padBottom + 24, left: PAD.x, right: PAD.x });
+    map.fitBounds(b, { top: padTop, bottom: padBottom + 24, left: PAD.x, right: PAD.x });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key]);
   return null;
 }
 
-function KeepInView({ point, padBottom }: { point: LatLng | null; padBottom: number }) {
+function KeepInView({ point, padBottom, padTop }: { point: LatLng | null; padBottom: number; padTop: number }) {
   const map = useMap();
   const key = point ? `${point.lat},${point.lng}` : "";
   useEffect(() => {
@@ -145,10 +147,10 @@ function KeepInView({ point, padBottom }: { point: LatLng | null; padBottom: num
     const sw = b.getSouthWest();
     const span = ne.lat() - sw.lat();
     const south = sw.lat() + (span * padBottom) / h;
-    const north = ne.lat() - (span * PAD.top) / h;
+    const north = ne.lat() - (span * padTop) / h;
     if (point.lat >= south && point.lat <= north && b.contains(point)) return;
     map.panTo(point);
-    map.panBy(0, Math.round(padBottom / 2 - PAD.top / 2));
+    map.panBy(0, Math.round(padBottom / 2 - padTop / 2));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key]);
   return null;
@@ -173,13 +175,17 @@ function GoogleOverlay({
   useEffect(() => {
     if (!map) return;
     const ov = new google.maps.OverlayView();
+    let captured = false;
     ov.onAdd = () => {};
     ov.onRemove = () => {};
-    ov.draw = () => {};
-    ov.setMap(map);
+    // The map may already be idle when this mounts, so also capture on the first draw (projection ready).
+    ov.draw = () => {
+      if (!captured) capture();
+    };
     const capture = () => {
       const p = ov.getProjection();
       if (!p) return;
+      captured = true;
       setProj({
         fn: (ll) => {
           const pt = p.fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat, ll.lng));
@@ -189,6 +195,7 @@ function GoogleOverlay({
       setMoving(false);
     };
     const hide = () => setMoving(true);
+    ov.setMap(map);
     const ls = [map.addListener("idle", capture), map.addListener("dragstart", hide), map.addListener("zoom_changed", hide)];
     return () => {
       ls.forEach((l) => l.remove());
@@ -245,7 +252,7 @@ function PinLayer({ pins, project }: { pins: StagePin[]; project: Projector }) {
   );
 }
 
-function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fadingOut, fitTo }: StageProps) {
+function StaticStage({ pins, overlay, padBottom, padTop = PAD.top, hero, darkOverlay, fadingOut, fitTo }: StageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
@@ -257,7 +264,7 @@ function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fadingOut, f
   }, []);
 
   const project = size
-    ? fitProjector(fitTo, { ...size, padTop: PAD.top + 30, padBottom: padBottom + 50, padX: PAD.x + 20 })
+    ? fitProjector(fitTo, { ...size, padTop: padTop + 30, padBottom: padBottom + 50, padX: PAD.x })
     : null;
 
   return (

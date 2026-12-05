@@ -1,5 +1,11 @@
 import { candidateDots, elbowPath, streetPath, type Pt } from "@/lib/stage";
 
+/** Lines start at the avatar's edge (40 px circle + border), since they draw above Google's markers. */
+const AVATAR_GAP = 22;
+/** Routes aim at the selected/winner pin's round head (40×50 pin: centre 31 px above the tip, radius ~17) and stop at its edge. */
+const PIN_HEAD_RISE = 31;
+const PIN_HEAD_GAP = 19;
+
 /** Decorative person → place lines (no real road geometry, by design). `drawKey` change replays the draw-in. */
 export function RouteLines({
   routes,
@@ -18,7 +24,7 @@ export function RouteLines({
       {routes.map((r, i) => (
         <path
           key={i}
-          d={elbowPath(r.from, r.to)}
+          d={elbowPath(r.from, { x: r.to.x, y: r.to.y - PIN_HEAD_RISE }, AVATAR_GAP, PIN_HEAD_GAP)}
           pathLength={100}
           className="js-route"
           fill="none"
@@ -35,13 +41,13 @@ export function RouteLines({
 }
 
 /** Dashed ring at the people's midpoint. `r` is cosmetic (~ the 3 km search ring at the current zoom), clamped to 40–90 px. */
-export function MidpointRing({ at, r = 62 }: { at: Pt; r?: number }) {
+export function MidpointRing({ at, r = 62, dot = true }: { at: Pt; r?: number; dot?: boolean }) {
   const radius = Math.min(90, Math.max(40, r));
   return (
     <g>
       <circle cx={at.x} cy={at.y} r={radius} fill="#FF6A24" opacity={0.1} />
       <circle cx={at.x} cy={at.y} r={radius} fill="none" stroke="#E2501C" strokeWidth={2} strokeDasharray="4 6" />
-      <circle cx={at.x} cy={at.y} r={5} fill="#E2501C" />
+      {dot && <circle cx={at.x} cy={at.y} r={5} fill="#E2501C" />}
     </g>
   );
 }

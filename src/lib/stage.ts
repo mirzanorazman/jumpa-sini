@@ -99,10 +99,39 @@ export function streetPath(from: Pt, to: Pt, seed: string): string {
   return d;
 }
 
-export function elbowPath(from: Pt, to: Pt): string {
+/** Drops `gap` px from the start of an axis-aligned polyline. Empty when the gap eats it all. */
+function trimStart(pts: Pt[], gap: number): Pt[] {
+  if (gap <= 0) return pts;
+  let left = gap;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i], pts[i + 1]];
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y); // legs are axis-aligned
+    if (left < len) {
+      const t = left / len;
+      return [{ x: r0(a.x + (b.x - a.x) * t), y: r0(a.y + (b.y - a.y) * t) }, ...pts.slice(i + 1)];
+    }
+    left -= len;
+  }
+  return [];
+}
+
+/**
+ * Person → place line: to the vertical midpoint, across, then to the place.
+ * `gap` skips that many px at the start (the avatar); `endGap` stops that far short of the end (the pin's head).
+ */
+export function elbowPath(from: Pt, to: Pt, gap = 0, endGap = 0): string {
   const [x0, y0, x1, y1] = [r0(from.x), r0(from.y), r0(to.x), r0(to.y)];
   const ym = Math.round((y0 + y1) / 2);
-  return `M${x0} ${y0} L${x0} ${ym} L${x1} ${ym} L${x1} ${y1}`;
+  if (gap <= 0 && endGap <= 0) return `M${x0} ${y0} L${x0} ${ym} L${x1} ${ym} L${x1} ${y1}`;
+  const full: Pt[] = [
+    { x: x0, y: y0 },
+    { x: x0, y: ym },
+    { x: x1, y: ym },
+    { x: x1, y: y1 },
+  ];
+  const pts = trimStart(trimStart(full, gap).reverse(), endGap).reverse();
+  if (pts.length < 2) return "";
+  return pts.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
 }
 
 export function candidateDots(center: Pt, radius: number, n: number, seed: string): Pt[] {

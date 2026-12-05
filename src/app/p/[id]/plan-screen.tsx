@@ -105,6 +105,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const [shortlistOpen, setShortlistOpen] = useState(false);
   const [dropDone, setDropDone] = useState(false);
   const [bottomH, bottomRef] = useHeight();
+  const [headlineH, headlineRef] = useHeight();
 
   // Someone else's search filled the shortlist while we watched: replay the route draw-in once.
   if (seenCount !== plan.shortlist.length) {
@@ -295,7 +296,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   } else if (mid) {
     overlay = (project) => {
       const { at, r } = ringRadius(project, mid);
-      return <MidpointRing at={at} r={r} />;
+      return <MidpointRing at={at} r={r} dot={plan.people.length > 1} />;
     };
   }
 
@@ -342,6 +343,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         hero={locked}
         fadingOut={search?.leaving}
         padBottom={bottomH}
+        padTop={locked && winner ? 72 + headlineH + 40 : undefined}
         fitTo={fitTo}
         focus={showResults ? selected?.loc : null}
       />
@@ -385,7 +387,9 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
       {locked && (
         <>
           {winner && (
-            <div className="pointer-events-none fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),16px)+64px)] z-10 mx-auto w-full max-w-md px-5 text-santan">
+            <div
+              ref={headlineRef}
+              className="pointer-events-none fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),16px)+64px)] z-10 mx-auto w-full max-w-md px-5 text-santan">
               <p className="text-[12px] font-extrabold tracking-[0.14em] uppercase opacity-95">Dah lock! Jumpa sini</p>
               <h1 className="mt-1 font-display text-[40px] leading-[0.95] font-extrabold tracking-[-0.03em] [text-shadow:0_2px_16px_rgba(90,25,5,0.35)]">
                 {winner.name}

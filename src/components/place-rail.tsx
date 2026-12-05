@@ -105,23 +105,27 @@ export function PlaceRail({
                     <>
                       <Star size={12} className="shrink-0 text-brand-teh" />
                       <span className="font-bold text-ink">{place.rating.toFixed(1)}</span>
-                      <span>({place.reviews.toLocaleString()})</span>
+                      <span className="shrink-0">({place.reviews.toLocaleString()})</span>
                     </>
                   )}
-                  {place.priceLevel != null && place.priceLevel > 0 && <span>· {"$".repeat(place.priceLevel)}</span>}
-                  {place.area && <span className="truncate">· {place.area}</span>}
+                  {place.priceLevel != null && place.priceLevel > 0 && (
+                    <span className="shrink-0 whitespace-nowrap">· {"$".repeat(place.priceLevel)}</span>
+                  )}
+                  {place.area && <span className="min-w-0 truncate">· {place.area}</span>}
                 </p>
               </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <p className={`min-w-0 flex-1 text-[12px] font-bold ${place.openAtMeal === true ? "text-ok" : "text-hot"}`}>
+                {place.openAtMeal === true ? `Open at ${clock}` : "Hours not listed — check before going"}
+              </p>
               {winnerId === place.placeId && (
                 <span className="flex shrink-0 items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-[11px] font-bold text-ok">
                   <Check size={12} /> Locked
                 </span>
               )}
             </div>
-
-            <p className={`text-[12px] font-bold ${place.openAtMeal === true ? "text-ok" : "text-hot"}`}>
-              {place.openAtMeal === true ? `Open at ${clock}` : "Hours not listed — check before going"}
-            </p>
 
             <ul className="flex flex-col gap-1.5">
               {rows.map((r) => (

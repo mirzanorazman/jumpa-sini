@@ -48,17 +48,19 @@ export function LockedCard({
         </div>
       </div>
 
-      <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
-        {winner.rating != null && (
-          <>
-            <Star size={13} className="text-brand-teh" />
-            <span className="font-bold text-ink">{winner.rating.toFixed(1)}</span>
-            <span>({winner.reviews.toLocaleString()})</span>
-          </>
-        )}
-        {winner.priceLevel != null && winner.priceLevel > 0 && <span>· {"$".repeat(winner.priceLevel)}</span>}
-        {winner.area && <span>· {winner.area}</span>}
-      </p>
+      <div className="flex flex-col gap-0.5 text-[13px] text-muted">
+        <p className="flex items-center gap-1">
+          {winner.rating != null && (
+            <>
+              <Star size={13} className="text-brand-teh" />
+              <span className="font-bold text-ink">{winner.rating.toFixed(1)}</span>
+              <span>({winner.reviews.toLocaleString()})</span>
+            </>
+          )}
+          {winner.priceLevel != null && winner.priceLevel > 0 && <span>· {"$".repeat(winner.priceLevel)}</span>}
+        </p>
+        {winner.area && <p className="truncate">{winner.area}</p>}
+      </div>
 
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
         {rows.map((r) => (
@@ -72,11 +74,11 @@ export function LockedCard({
       {fair && <p className="text-[13px] font-bold text-ok">{fair}</p>}
 
       <div className="grid grid-cols-2 gap-2">
-        <a href={whatsappUrl(winnerText(plan, winner, planUrl))} target="_blank" rel="noreferrer" className={buttonClass("brand")}>
+        <a href={whatsappUrl(winnerText(plan, winner, planUrl))} target="_blank" rel="noreferrer" className={buttonClass("brand", "md", "px-3 whitespace-nowrap")}>
           <Chat size={18} />
           Share to group
         </a>
-        <a href={winner.mapsUrl} target="_blank" rel="noreferrer" className={buttonClass("inverse")}>
+        <a href={winner.mapsUrl} target="_blank" rel="noreferrer" className={buttonClass("inverse", "md", "px-3 whitespace-nowrap")}>
           <Send size={18} />
           Directions
         </a>
