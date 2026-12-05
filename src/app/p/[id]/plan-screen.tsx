@@ -24,6 +24,7 @@ import type { LatLng, Person } from "@/lib/types";
 import { toggleVote } from "@/lib/votes";
 import { PeoplePanel, notInResults } from "./people-panel";
 import { SearchCard } from "./search-card";
+import { LockedCard } from "./locked-card";
 import { usePlan, type View } from "./use-plan";
 
 export type Phase = "gathering" | "searching" | "results" | "locked";
@@ -101,6 +102,8 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const [scrollReq, setScrollReq] = useState<ScrollRequest>(null);
   const [drawNonce, setDrawNonce] = useState(0);
   const [seenCount, setSeenCount] = useState(plan.shortlist.length);
+  const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [dropDone, setDropDone] = useState(false);
   const [bottomH, bottomRef] = useHeight();
 
   // Someone else's search filled the shortlist while we watched: replay the route draw-in once.
@@ -113,7 +116,9 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const isOpen = plan.status === "open";
   const searching = search !== null;
   const phase: Phase = searching ? "searching" : plan.status === "locked" ? "locked" : plan.shortlist.length ? "results" : "gathering";
-  const showResults = phase === "results" || (phase === "locked" && plan.shortlist.length > 0);
+  const showResults = phase === "results";
+  const locked = phase === "locked";
+  const winner = plan.shortlist.find((p) => p.placeId === plan.lockedPlaceId) ?? null;
   const planUrl = typeof window !== "undefined" ? `${window.location.origin}/p/${plan.id}` : "";
   const title = `${mealLabel(plan.meal)} · ${formatMealTime(plan.mealAt)}`;
   const selectedId = resolveSelected(plan.shortlist, selectedRaw);
@@ -239,9 +244,28 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         node: <PlacePin rank={i + 1} selected={p.placeId === selectedId} />,
       }))
     : [];
+  if (locked && winner) {
+    placePins.push({
+      id: `place-${winner.placeId}`,
+      loc: winner.loc,
+      anchor: "bottom",
+      z: 4,
+      label: winner.name,
+      // The drop plays once per page load: once it ends, the class goes and polls can't replay it.
+      node: (
+        <div className={dropDone ? "" : "js-drop"} onAnimationEnd={() => setDropDone(true)}>
+          <PlacePin rank={1} selected={false} winner />
+        </div>
+      ),
+    });
+  }
   const peopleLocs = plan.people.map((p) => p.loc);
   const mid = peopleLocs.length ? centroid(peopleLocs) : null;
-  const fitTo = showResults ? [...peopleLocs, ...plan.shortlist.map((p) => p.loc)] : peopleLocs;
+  const fitTo = showResults
+    ? [...peopleLocs, ...plan.shortlist.map((p) => p.loc)]
+    : locked && winner
+      ? [...peopleLocs, winner.loc]
+      : peopleLocs;
 
   let overlay: ((project: Projector) => ReactNode) | undefined;
   if (searching && mid) {
@@ -250,6 +274,15 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         people={plan.people.map((p, i) => ({ id: p.id, at: project(p.loc), color: personColor(i) }))}
         center={project(mid)}
         seed={plan.id}
+      />
+    );
+  } else if (locked && winner) {
+    overlay = (project) => (
+      <RouteLines
+        drawKey={`locked-${winner.placeId}`}
+        stagger={100}
+        duration={1100}
+        routes={plan.people.map((p, i) => ({ from: project(p.loc), to: project(winner.loc), color: personColor(i) }))}
       />
     );
   } else if (showResults && selected) {
@@ -266,7 +299,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
     };
   }
 
-  const peopleButton = showResults && !searching && (
+  const peopleButton = (showResults || locked) && !searching && (
     <button
       type="button"
       onClick={() => setPeopleOpen(true)}
@@ -306,6 +339,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         overlay={overlay}
         interactive={!searching}
         darkOverlay={searching}
+        hero={locked}
         fadingOut={search?.leaving}
         padBottom={bottomH}
         fitTo={fitTo}
@@ -348,7 +382,36 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         />
       )}
 
-      {!searching && !showResults && (
+      {locked && (
+        <>
+          {winner && (
+            <div className="pointer-events-none fixed inset-x-0 top-[calc(max(env(safe-area-inset-top),16px)+64px)] z-10 mx-auto w-full max-w-md px-5 text-santan">
+              <p className="text-[12px] font-extrabold tracking-[0.14em] uppercase opacity-95">Dah lock! Jumpa sini</p>
+              <h1 className="mt-1 font-display text-[40px] leading-[0.95] font-extrabold tracking-[-0.03em] [text-shadow:0_2px_16px_rgba(90,25,5,0.35)]">
+                {winner.name}
+              </h1>
+            </div>
+          )}
+          <section ref={bottomRef} className="js-fade-in fixed inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md px-3 pb-[max(env(safe-area-inset-bottom),12px)]">
+            <LockedCard
+              plan={plan}
+              winner={winner}
+              myId={myId}
+              planUrl={planUrl}
+              onShowShortlist={
+                plan.shortlist.length
+                  ? () => {
+                      if (winner) setScrollReq((r) => ({ id: winner.placeId, n: (r?.n ?? 0) + 1 }));
+                      setShortlistOpen(true);
+                    }
+                  : undefined
+              }
+            />
+          </section>
+        </>
+      )}
+
+      {!searching && !showResults && !locked && (
         <section
           ref={bottomRef}
           className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-h-[60dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-t-[30px] bg-sheet px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_-12px_40px_rgba(90,25,5,0.18)]"
@@ -446,6 +509,25 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
 
       <Sheet open={peopleOpen} onClose={() => setPeopleOpen(false)} title="People & search" headerExtra={<ThemeToggle />}>
         <PeoplePanel {...panelProps} showTitle={false} />
+      </Sheet>
+      <Sheet open={shortlistOpen} onClose={() => setShortlistOpen(false)} title="Shortlist">
+        <div className="-mx-4">
+          <PlaceRail
+            shortlist={plan.shortlist}
+            people={plan.people}
+            myId={myId}
+            votes={plan.votes}
+            voterNames={plan.voterNames}
+            mealAt={plan.mealAt}
+            canVote={false}
+            selectedId={selectedId}
+            winnerId={plan.lockedPlaceId}
+            onSelect={setSelectedRaw}
+            onVote={() => {}}
+            onOpen={(id) => (setShortlistOpen(false), setDetailId(id))}
+            scrollTo={scrollReq}
+          />
+        </div>
       </Sheet>
       <PlaceDetailSheet
         place={plan.shortlist.find((p) => p.placeId === detailId) ?? null}

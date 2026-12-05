@@ -53,7 +53,6 @@ export function MapStage(props: StageProps) {
   return (
     <div className="fixed inset-0 z-0 overflow-hidden">
       {BROWSER_KEY ? <GoogleStage {...props} /> : <StaticStage {...props} />}
-      {props.hero && <div className="pointer-events-none absolute inset-0 bg-hero-gradient mix-blend-multiply" />}
       {props.darkOverlay && (
         <div className={`pointer-events-none absolute inset-0 bg-[#1C0D07]/80 ${props.fadingOut ? "js-fade-out" : "js-fade-in"}`} />
       )}
@@ -92,7 +91,8 @@ function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay,
       >
         <FitBounds points={fitTo} padBottom={padBottom} />
         <KeepInView point={focus ?? null} padBottom={padBottom} />
-        {pins.map((p) => (
+        {!hero &&
+          pins.map((p) => (
           <AdvancedMarker
             key={p.id}
             position={p.loc}
@@ -105,7 +105,11 @@ function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay,
           </AdvancedMarker>
         ))}
       </Map>
-      {overlay && <GoogleOverlay overlay={overlay} above={!!darkOverlay} fadingOut={!!fadingOut} />}
+      {/* The hero tint multiplies over the map tiles only; pins then draw in the overlay layer above it, untinted. */}
+      {hero && <div className="pointer-events-none absolute inset-0 bg-hero-gradient mix-blend-multiply" />}
+      {(overlay || hero) && (
+        <GoogleOverlay overlay={overlay} pins={hero ? pins : []} above={!!darkOverlay} fadingOut={!!fadingOut} />
+      )}
     </>
   );
 }
@@ -151,7 +155,17 @@ function KeepInView({ point, padBottom }: { point: LatLng | null; padBottom: num
 }
 
 /** Projects with the live map's projection; hidden while the map moves, redrawn on idle. */
-function GoogleOverlay({ overlay, above, fadingOut }: { overlay: (p: Projector) => ReactNode; above: boolean; fadingOut: boolean }) {
+function GoogleOverlay({
+  overlay,
+  pins,
+  above,
+  fadingOut,
+}: {
+  overlay?: (p: Projector) => ReactNode;
+  pins: StagePin[];
+  above: boolean;
+  fadingOut: boolean;
+}) {
   const map = useMap(STAGE_ID);
   const [proj, setProj] = useState<{ fn: Projector } | null>(null);
   const [moving, setMoving] = useState(false);
@@ -184,13 +198,50 @@ function GoogleOverlay({ overlay, above, fadingOut }: { overlay: (p: Projector) 
 
   if (!proj) return null;
   return (
-    <svg
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${above ? "z-[1]" : ""} ${fadingOut ? "js-fade-out" : ""}`}
+    <div
+      className={`pointer-events-none absolute inset-0 transition-opacity duration-200 ${above ? "z-[1]" : ""} ${fadingOut ? "js-fade-out" : ""}`}
       style={{ opacity: moving ? 0 : 1 }}
     >
-      {overlay(proj.fn)}
-    </svg>
+      {overlay && (
+        <svg aria-hidden="true" className="absolute inset-0 h-full w-full">
+          {overlay(proj.fn)}
+        </svg>
+      )}
+      {pins.length > 0 && <PinLayer pins={pins} project={proj.fn} />}
+    </div>
+  );
+}
+
+/** Pins positioned in container pixels (static map, or above the hero tint on a Google map). */
+function PinLayer({ pins, project }: { pins: StagePin[]; project: Projector }) {
+  return (
+    <>
+      {pins.map((p) => {
+        const pt = project(p.loc);
+        const style = {
+          left: pt.x,
+          top: pt.y,
+          zIndex: p.z,
+          transform: p.anchor === "center" ? "translate(-50%, -50%)" : "translate(-50%, -100%)",
+        };
+        return p.onClick ? (
+          <button
+            key={p.id}
+            type="button"
+            aria-label={p.label}
+            onClick={p.onClick}
+            className="pointer-events-auto absolute"
+            style={style}
+          >
+            {p.node}
+          </button>
+        ) : (
+          <div key={p.id} className="absolute" style={style}>
+            {p.node}
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -222,25 +273,7 @@ function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fadingOut, f
               {overlay(project)}
             </svg>
           )}
-          {!darkOverlay &&
-            pins.map((p) => {
-              const pt = project(p.loc);
-              const style = {
-                left: pt.x,
-                top: pt.y,
-                zIndex: p.z,
-                transform: p.anchor === "center" ? "translate(-50%, -50%)" : "translate(-50%, -100%)",
-              };
-              return p.onClick ? (
-                <button key={p.id} type="button" aria-label={p.label} onClick={p.onClick} className="absolute" style={style}>
-                  {p.node}
-                </button>
-              ) : (
-                <div key={p.id} className="absolute" style={style}>
-                  {p.node}
-                </div>
-              );
-            })}
+          {!darkOverlay && <PinLayer pins={pins} project={project} />}
         </>
       )}
     </div>

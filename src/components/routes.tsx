@@ -5,10 +5,13 @@ export function RouteLines({
   routes,
   drawKey,
   stagger = 0,
+  duration,
 }: {
   routes: { from: Pt; to: Pt; color: string }[];
   drawKey: string;
   stagger?: number;
+  /** Draw-in length in ms; defaults to the CSS 0.9 s. */
+  duration?: number;
 }) {
   return (
     <g key={drawKey}>
@@ -24,7 +27,7 @@ export function RouteLines({
           strokeLinecap="round"
           strokeLinejoin="round"
           opacity={0.85}
-          style={{ animationDelay: `${i * stagger}ms` }}
+          style={{ animationDelay: `${i * stagger}ms`, ...(duration ? { animationDuration: `${duration}ms` } : {}) }}
         />
       ))}
     </g>

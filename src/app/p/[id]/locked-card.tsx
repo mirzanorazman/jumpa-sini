@@ -1,0 +1,91 @@
+import { Chat, Send, Star } from "@/components/icons";
+import { buttonClass } from "@/components/ui";
+import { whatsappUrl } from "@/lib/client";
+import { formatMealTime } from "@/lib/meals";
+import { fairnessLine } from "@/lib/search-copy";
+import { winnerText } from "@/lib/share-text";
+import { driveRows, maxTravel } from "@/lib/stage";
+import type { ShortlistPlace } from "@/lib/types";
+import type { View } from "./use-plan";
+
+/** Bottom card on a locked plan: when, votes, drive times, share and directions. */
+export function LockedCard({
+  plan,
+  winner,
+  myId,
+  planUrl,
+  onShowShortlist,
+}: {
+  plan: View;
+  winner: ShortlistPlace | null;
+  myId: string;
+  planUrl: string;
+  onShowShortlist?: () => void;
+}) {
+  if (!winner) {
+    return (
+      <div className="rounded-[28px] bg-sheet p-5 text-center text-[15px] font-semibold text-muted shadow-[0_-12px_40px_rgba(90,25,5,0.25)]">
+        Voting closed without any places found.
+      </div>
+    );
+  }
+  const votes = plan.votes[winner.placeId]?.length ?? 0;
+  const rows = driveRows(winner, plan.people, myId, maxTravel([winner]));
+  const fair = fairnessLine(winner, plan.people, plan.mealAt);
+
+  return (
+    <div className="flex flex-col gap-3 rounded-[28px] bg-sheet p-4 text-ink shadow-[0_-12px_40px_rgba(90,25,5,0.25)]">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-[18px] bg-card px-3 py-2.5">
+          <p className="text-[11px] font-bold tracking-wide text-muted uppercase">When</p>
+          <p className="text-[15px] font-extrabold">{formatMealTime(plan.mealAt)}</p>
+        </div>
+        <div className="rounded-[18px] bg-card px-3 py-2.5">
+          <p className="text-[11px] font-bold tracking-wide text-muted uppercase">Votes</p>
+          <p className="text-[15px] font-extrabold">
+            {votes} of {plan.people.length}
+          </p>
+        </div>
+      </div>
+
+      <p className="flex flex-wrap items-center gap-1 text-[13px] text-muted">
+        {winner.rating != null && (
+          <>
+            <Star size={13} className="text-brand-teh" />
+            <span className="font-bold text-ink">{winner.rating.toFixed(1)}</span>
+            <span>({winner.reviews.toLocaleString()})</span>
+          </>
+        )}
+        {winner.priceLevel != null && winner.priceLevel > 0 && <span>· {"$".repeat(winner.priceLevel)}</span>}
+        {winner.area && <span>· {winner.area}</span>}
+      </p>
+
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+        {rows.map((r) => (
+          <li key={r.personId} className="flex items-center gap-2 text-[13px]">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: r.color }} />
+            <span className="min-w-0 flex-1 truncate font-semibold">{r.label}</span>
+            <span className={r.longest ? "font-extrabold text-hot" : "font-semibold text-muted"}>{r.text}</span>
+          </li>
+        ))}
+      </ul>
+      {fair && <p className="text-[13px] font-bold text-ok">{fair}</p>}
+
+      <div className="grid grid-cols-2 gap-2">
+        <a href={whatsappUrl(winnerText(plan, winner, planUrl))} target="_blank" rel="noreferrer" className={buttonClass("brand")}>
+          <Chat size={18} />
+          Share to group
+        </a>
+        <a href={winner.mapsUrl} target="_blank" rel="noreferrer" className={buttonClass("inverse")}>
+          <Send size={18} />
+          Directions
+        </a>
+      </div>
+      {onShowShortlist && (
+        <button type="button" onClick={onShowShortlist} className="min-h-11 text-[14px] font-bold text-hot underline-offset-4 hover:underline">
+          See the full shortlist
+        </button>
+      )}
+    </div>
+  );
+}
