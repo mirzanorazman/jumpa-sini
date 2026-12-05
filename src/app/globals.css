@@ -158,8 +158,9 @@ body {
 .js-street-map { background: #fbe9d8 url(/street-map.svg) center / cover no-repeat; }
 :root[data-theme="dark"] .js-street-map:not(.js-street-map-light) { background: #1c0d07 url(/street-map-dark.svg) center / cover no-repeat; }
 
-/* Google's Place Autocomplete element: let it fill the width. */
+/* Google's Place Autocomplete element: let it fill the width, and follow the in-app theme (not the OS one). */
 gmp-place-autocomplete {
   width: 100%;
-  color-scheme: light dark;
+  color-scheme: light;
 }
+:root[data-theme="dark"] gmp-place-autocomplete { color-scheme: dark; }

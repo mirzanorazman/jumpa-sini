@@ -34,6 +34,9 @@ export const Share = (p: IconProps) => (
 export const Locate = (p: IconProps) => (
   <Stroke {...p}><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7.5" /></Stroke>
 );
+export const MapPin = (p: IconProps) => (
+  <Stroke {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></Stroke>
+);
 export const Clock = (p: IconProps) => <Stroke {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Stroke>;
 export const Check = (p: IconProps) => <Stroke {...p} width={2.6}><path d="M5 12.5l4.5 4.5L19 7.5" /></Stroke>;
 export const Heart = (p: IconProps) => (

@@ -80,12 +80,15 @@ export function Sheet({
   title,
   children,
   headerExtra,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   headerExtra?: ReactNode;
+  /** Pinned below the scrolling body, e.g. the sheet's primary action. */
+  footer?: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -128,25 +131,32 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[30px] bg-sheet px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),20px)] text-ink"
+        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[30px] bg-sheet text-ink"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-line" />
-        <div className="mb-4 flex items-center gap-2">
-          <h2 id={titleId} className="flex-1 font-display text-2xl font-extrabold tracking-tight">
-            {title}
-          </h2>
-          {headerExtra}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex size-11 items-center justify-center rounded-full bg-card text-ink"
-          >
-            <Close size={18} />
-          </button>
+        <div
+          className={`min-h-0 overflow-y-auto px-4 pt-2.5 ${footer ? "pb-4" : "pb-[max(env(safe-area-inset-bottom),20px)]"}`}
+        >
+          <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-line" />
+          <div className="mb-4 flex items-center gap-2">
+            <h2 id={titleId} className="flex-1 font-display text-2xl font-extrabold tracking-tight">
+              {title}
+            </h2>
+            {headerExtra}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="flex size-11 items-center justify-center rounded-full bg-card text-ink"
+            >
+              <Close size={18} />
+            </button>
+          </div>
+          {children}
         </div>
-        {children}
+        {footer && (
+          <div className="border-t border-line px-4 pt-3 pb-[max(env(safe-area-inset-bottom),20px)]">{footer}</div>
+        )}
       </div>
     </div>
   );
