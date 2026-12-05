@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
 import { THEME_COLORS, themeScript } from "@/lib/theme";
 import "./globals.css";
@@ -34,7 +35,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript() }} />
       </head>
-      <body className="min-h-dvh bg-bg font-sans text-ink">{children}</body>
+      <body className="min-h-dvh bg-bg font-sans text-ink">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
