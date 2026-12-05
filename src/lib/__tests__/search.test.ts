@@ -36,6 +36,7 @@ describe("buildQuery", () => {
     expect(buildQuery("restaurant", "chinese", true)).toBe("chinese restaurant");
     expect(buildQuery("cafe", "any", false)).toBe("cafe");
     expect(buildQuery("cafe", "korean", false)).toBe("korean cafe");
+    expect(buildQuery("cafe", "desserts", false)).toBe("dessert cafe");
   });
 });
 

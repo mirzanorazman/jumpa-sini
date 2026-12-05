@@ -23,6 +23,7 @@ export const CUISINES: { key: string; label: string; term: string }[] = [
   { key: "middle-eastern", label: "Middle Eastern", term: "middle eastern arab" },
   { key: "indonesian", label: "Indonesian", term: "indonesian" },
   { key: "vegetarian", label: "Vegetarian", term: "vegetarian" },
+  { key: "desserts", label: "Desserts", term: "dessert" },
 ];
 
 export function mealLabel(meal: Meal) {
