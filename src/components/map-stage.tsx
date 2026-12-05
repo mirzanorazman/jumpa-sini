@@ -1,0 +1,217 @@
+"use client";
+
+import {
+  APIProvider,
+  AdvancedMarker,
+  AdvancedMarkerAnchorPoint,
+  ColorScheme,
+  Map,
+  useMap,
+} from "@vis.gl/react-google-maps";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BROWSER_KEY, MAP_ID } from "@/lib/client";
+import { fitProjector, type Projector } from "@/lib/stage";
+import type { LatLng } from "@/lib/types";
+import { StaticMapBackdrop } from "./static-map";
+import { useTheme } from "./theme";
+
+export type StagePin = {
+  id: string;
+  loc: LatLng;
+  node: ReactNode;
+  /** "center" puts the node's centre on the point; "bottom" its bottom-centre (teardrop tips). */
+  anchor: "center" | "bottom";
+  label?: string;
+  z?: number;
+  onClick?: () => void;
+};
+
+type StageProps = {
+  pins: StagePin[];
+  /** Drawn into one full-size SVG above the map, in container pixels. */
+  overlay?: (project: Projector) => ReactNode;
+  interactive: boolean;
+  /** Pixels hidden by the bottom UI, so fitting keeps points above it. */
+  padBottom: number;
+  /** Hero gradient (multiply) over a light map: the locked-in moment. */
+  hero?: boolean;
+  /** Kicap 80% over the map: the search moment. */
+  darkOverlay?: boolean;
+  fitTo: LatLng[];
+};
+
+const KL = { lat: 3.1, lng: 101.65 };
+const STAGE_ID = "stage";
+const PAD = { top: 110, x: 40 };
+
+/** Full-bleed map layer behind a page. Google map when a browser key exists, otherwise the static map with projected pins. */
+export function MapStage(props: StageProps) {
+  return (
+    <div className="fixed inset-0 z-0 overflow-hidden">
+      {BROWSER_KEY ? <GoogleStage {...props} /> : <StaticStage {...props} />}
+      {props.hero && <div className="pointer-events-none absolute inset-0 bg-hero-gradient mix-blend-multiply" />}
+      {props.darkOverlay && <div className="pointer-events-none absolute inset-0 bg-[#1C0D07]/80 js-fade-in" />}
+    </div>
+  );
+}
+
+/** Wrap a plan page so the stage map and any other Google map (location picker) share one loader. */
+export function MapsProvider({ children }: { children: ReactNode }) {
+  return BROWSER_KEY ? (
+    <APIProvider apiKey={BROWSER_KEY} region="MY" language="en">
+      {children}
+    </APIProvider>
+  ) : (
+    <>{children}</>
+  );
+}
+
+function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay, fitTo }: StageProps) {
+  const { resolved } = useTheme();
+  const scheme = hero || resolved === "light" ? ColorScheme.LIGHT : ColorScheme.DARK;
+  return (
+    <>
+      <Map
+        id={STAGE_ID}
+        key={scheme}
+        mapId={MAP_ID}
+        colorScheme={scheme}
+        defaultCenter={KL}
+        defaultZoom={10}
+        disableDefaultUI
+        clickableIcons={false}
+        gestureHandling={interactive ? "greedy" : "none"}
+        keyboardShortcuts={interactive}
+        className="absolute inset-0"
+      >
+        <FitBounds points={fitTo} padBottom={padBottom} />
+        {pins.map((p) => (
+          <AdvancedMarker
+            key={p.id}
+            position={p.loc}
+            title={p.label}
+            zIndex={p.z}
+            onClick={p.onClick}
+            anchorPoint={p.anchor === "center" ? AdvancedMarkerAnchorPoint.CENTER : AdvancedMarkerAnchorPoint.BOTTOM_CENTER}
+          >
+            {p.node}
+          </AdvancedMarker>
+        ))}
+      </Map>
+      {overlay && <GoogleOverlay overlay={overlay} above={!!darkOverlay} />}
+    </>
+  );
+}
+
+function FitBounds({ points, padBottom }: { points: LatLng[]; padBottom: number }) {
+  const map = useMap();
+  const key = `${points.map((p) => `${p.lat},${p.lng}`).join("|")}#${Math.round(padBottom / 40)}`;
+  useEffect(() => {
+    if (!map || points.length === 0) return;
+    if (points.length === 1) {
+      map.setCenter(points[0]);
+      map.setZoom(13);
+      map.panBy(0, Math.round(padBottom / 2 - PAD.top / 2));
+      return;
+    }
+    const b = new google.maps.LatLngBounds();
+    points.forEach((p) => b.extend(p));
+    map.fitBounds(b, { top: PAD.top, bottom: padBottom + 24, left: PAD.x, right: PAD.x });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, key]);
+  return null;
+}
+
+/** Projects with the live map's projection; hidden while the map moves, redrawn on idle. */
+function GoogleOverlay({ overlay, above }: { overlay: (p: Projector) => ReactNode; above: boolean }) {
+  const map = useMap(STAGE_ID);
+  const [proj, setProj] = useState<{ fn: Projector } | null>(null);
+  const [moving, setMoving] = useState(false);
+
+  useEffect(() => {
+    if (!map) return;
+    const ov = new google.maps.OverlayView();
+    ov.onAdd = () => {};
+    ov.onRemove = () => {};
+    ov.draw = () => {};
+    ov.setMap(map);
+    const capture = () => {
+      const p = ov.getProjection();
+      if (!p) return;
+      setProj({
+        fn: (ll) => {
+          const pt = p.fromLatLngToContainerPixel(new google.maps.LatLng(ll.lat, ll.lng));
+          return pt ? { x: pt.x, y: pt.y } : { x: 0, y: 0 };
+        },
+      });
+      setMoving(false);
+    };
+    const hide = () => setMoving(true);
+    const ls = [map.addListener("idle", capture), map.addListener("dragstart", hide), map.addListener("zoom_changed", hide)];
+    return () => {
+      ls.forEach((l) => l.remove());
+      ov.setMap(null);
+    };
+  }, [map]);
+
+  if (!proj) return null;
+  return (
+    <svg
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-200 ${above ? "z-[1]" : ""}`}
+      style={{ opacity: moving ? 0 : 1 }}
+    >
+      {overlay(proj.fn)}
+    </svg>
+  );
+}
+
+function StaticStage({ pins, overlay, padBottom, hero, darkOverlay, fitTo }: StageProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ width: e.contentRect.width, height: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const project = size
+    ? fitProjector(fitTo, { ...size, padTop: PAD.top + 30, padBottom: padBottom + 50, padX: PAD.x + 20 })
+    : null;
+
+  return (
+    <div ref={ref} className="absolute inset-0">
+      <StaticMapBackdrop className="absolute inset-0" hero={hero} />
+      {project && (
+        <>
+          {overlay && (
+            <svg aria-hidden="true" className={`pointer-events-none absolute inset-0 h-full w-full ${darkOverlay ? "z-[1]" : ""}`}>
+              {overlay(project)}
+            </svg>
+          )}
+          {!darkOverlay &&
+            pins.map((p) => {
+              const pt = project(p.loc);
+              const style = {
+                left: pt.x,
+                top: pt.y,
+                zIndex: p.z,
+                transform: p.anchor === "center" ? "translate(-50%, -50%)" : "translate(-50%, -100%)",
+              };
+              return p.onClick ? (
+                <button key={p.id} type="button" aria-label={p.label} onClick={p.onClick} className="absolute" style={style}>
+                  {p.node}
+                </button>
+              ) : (
+                <div key={p.id} className="absolute" style={style}>
+                  {p.node}
+                </div>
+              );
+            })}
+        </>
+      )}
+    </div>
+  );
+}

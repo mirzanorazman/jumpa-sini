@@ -143,6 +143,10 @@ body {
 .js-drop { transform-origin: 50% 100%; animation: js-drop 0.7s 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 .js-fade-in { animation: js-fade-in 0.3s ease-out both; }
 
+/* Static decorative map: swaps with the in-app theme, not just the OS setting. */
+.js-street-map { background: #fbe9d8 url(/street-map.svg) center / cover no-repeat; }
+:root[data-theme="dark"] .js-street-map:not(.js-street-map-light) { background: #1c0d07 url(/street-map-dark.svg) center / cover no-repeat; }
+
 /* Google's Place Autocomplete element: let it fill the width. */
 gmp-place-autocomplete {
   width: 100%;
