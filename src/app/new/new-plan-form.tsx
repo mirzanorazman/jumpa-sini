@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MealIcon } from "@/components/icons";
+import { ArrowRight, Clock, Close, MealIcon } from "@/components/icons";
+import { StaticMapBackdrop } from "@/components/static-map";
 import { Button, Chip, ErrorText } from "@/components/ui";
 import { api } from "@/lib/client";
-import { CUISINES, MEALS, addDays, type planDefaults } from "@/lib/meals";
+import { CUISINES, MEALS, addDays, formatClock, type planDefaults } from "@/lib/meals";
 import type { Kind, Meal } from "@/lib/types";
 
 function dayLabel(date: string, today: string) {
@@ -14,6 +15,13 @@ function dayLabel(date: string, today: string) {
   if (date === addDays(today, 1)) return "Tomorrow";
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", timeZone: "UTC" });
 }
+
+function clockLabel(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return formatClock(h, m);
+}
+
+const label = "text-[13px] font-bold text-muted";
 
 export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefaults> }) {
   const router = useRouter();
@@ -24,7 +32,6 @@ export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefa
   const [kind, setKind] = useState<Kind>("restaurant");
   const [cuisine, setCuisine] = useState("any");
   const [includeNonHalal, setIncludeNonHalal] = useState(false);
-  const [more, setMore] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -51,109 +58,125 @@ export function NewPlanForm({ defaults }: { defaults: ReturnType<typeof planDefa
   const days = today ? Array.from({ length: 7 }, (_, i) => addDays(today, i)) : [];
 
   return (
-    <main className="flex flex-col gap-6">
-      <header className="flex items-center gap-2">
-        <Link href="/" className="-ml-2 min-h-10 px-2 py-2 text-2xl" aria-label="Back">
-          ‹
-        </Link>
-        <h1 className="text-2xl font-bold tracking-tight">New plan</h1>
-      </header>
+    <>
+      <StaticMapBackdrop dim />
+      <main className="relative z-10 mx-auto flex min-h-dvh w-full max-w-md flex-col pt-[max(env(safe-area-inset-top),44px)]">
+        <section className="flex flex-1 flex-col gap-4 rounded-t-[30px] bg-sheet px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),20px)]">
+          <div className="mx-auto h-[5px] w-10 rounded-full bg-line" />
+          <div className="flex items-center justify-between">
+            <h1 className="font-display text-[28px] font-extrabold tracking-tight">Makan apa?</h1>
+            <Link href="/" aria-label="Close" className="flex size-11 items-center justify-center rounded-full bg-card">
+              <Close size={18} />
+            </Link>
+          </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-muted">Meal</h2>
-        <div className="grid grid-cols-4 gap-2">
-          {MEALS.map((m) => (
-            <button
-              key={m.key}
-              onClick={() => pickMeal(m.key)}
-              aria-pressed={meal === m.key}
-              className={`flex min-h-16 flex-col items-center justify-center rounded-2xl border text-sm ${
-                meal === m.key ? "border-accent bg-accent-soft font-semibold" : "border-line bg-card"
-              }`}
-            >
-              <MealIcon meal={m.key} size={24} />
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </section>
+          <div className="grid grid-cols-2 gap-2">
+            {MEALS.map((m) => {
+              const on = meal === m.key;
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => pickMeal(m.key)}
+                  aria-pressed={on}
+                  className={`flex min-h-16 items-center gap-2.5 rounded-[18px] border-[1.5px] px-3 text-left transition active:scale-[0.98] ${
+                    on ? "border-inverse bg-inverse text-inverse-ink" : "border-line bg-card text-ink"
+                  }`}
+                >
+                  <MealIcon meal={m.key} size={24} className={on ? "text-inverse-icon" : "text-hot"} />
+                  <span className="flex flex-col">
+                    <span className="text-[15px] font-bold">{m.label}</span>
+                    <span className={`text-xs ${on ? "opacity-80" : "text-muted"}`}>{clockLabel(m.defaultTime)}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-muted">When</h2>
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {days.map((d) => (
-            <Chip key={d} active={date === d} onClick={() => setDate(d)}>
-              <span className="whitespace-nowrap">{dayLabel(d, today)}</span>
-            </Chip>
-          ))}
-        </div>
-        <label className="flex items-center justify-between rounded-2xl border border-line bg-card px-4">
-          <span>Time</span>
-          <input
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            className="min-h-12 bg-transparent text-right text-base font-semibold outline-none"
-          />
-        </label>
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-muted">Type</h2>
-        <div className="grid grid-cols-2 gap-2">
-          {(["restaurant", "cafe"] as const).map((k) => (
-            <button
-              key={k}
-              onClick={() => setKind(k)}
-              aria-pressed={kind === k}
-              className={`min-h-14 rounded-2xl border text-base ${
-                kind === k ? "border-accent bg-accent-soft font-semibold" : "border-line bg-card"
-              }`}
-            >
-              {k === "restaurant" ? "🍜 Restaurant" : "☕ Cafe"}
-            </button>
-          ))}
-        </div>
-        {kind === "restaurant" && !includeNonHalal && (
-          <p className="text-xs text-muted">Restaurants: halal-leaning search. Not JAKIM-verified.</p>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-muted">Cuisine</h2>
-        <div className="flex flex-wrap gap-2">
-          {CUISINES.map((c) => (
-            <Chip key={c.key} active={cuisine === c.key} onClick={() => setCuisine(c.key)}>
-              {c.label}
-            </Chip>
-          ))}
-        </div>
-      </section>
-
-      {kind === "restaurant" && (
-        <section>
-          {!more ? (
-            <button className="min-h-10 text-sm text-muted underline" onClick={() => setMore(true)}>
-              More options
-            </button>
-          ) : (
-            <label className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4 text-sm">
+          <div className="flex flex-col gap-2">
+            <span className={label}>When</span>
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+              {days.map((d) => (
+                <Chip key={d} active={date === d} onClick={() => setDate(d)}>
+                  <span className="whitespace-nowrap">{dayLabel(d, today)}</span>
+                </Chip>
+              ))}
+            </div>
+            <label className="flex min-h-12 items-center gap-2 rounded-full border-[1.5px] border-line bg-card px-4">
+              <Clock size={18} className="text-hot" />
+              <span className="flex-1 text-[15px] font-semibold">Time</span>
               <input
-                type="checkbox"
-                checked={includeNonHalal}
-                onChange={(e) => setIncludeNonHalal(e.target.checked)}
-                className="size-5 accent-[var(--accent)]"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="min-h-11 bg-transparent text-right text-base font-bold text-ink outline-none"
               />
-              Include non-halal places for this plan
             </label>
-          )}
-        </section>
-      )}
+          </div>
 
-      <ErrorText>{error}</ErrorText>
-      <Button onClick={submit} disabled={busy || !date} className="min-h-14 text-lg">
-        {busy ? "Creating…" : "Create plan"}
-      </Button>
-    </main>
+          <div className="flex flex-col gap-2">
+            <span className={label}>Where</span>
+            <div className="grid grid-cols-2 gap-1 rounded-[18px] bg-chip/60 p-1">
+              {(["cafe", "restaurant"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKind(k)}
+                  aria-pressed={kind === k}
+                  className={`min-h-11 rounded-[14px] text-[15px] ${
+                    kind === k ? "bg-card font-bold text-ink shadow-[0_2px_8px_rgba(90,25,5,0.12)]" : "font-semibold text-muted"
+                  }`}
+                >
+                  {k === "cafe" ? "Cafe" : "Restaurant"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className={label}>Craving</span>
+            <div className="flex flex-wrap gap-1.5">
+              {CUISINES.map((c) => (
+                <Chip key={c.key} active={cuisine === c.key} onClick={() => setCuisine(c.key)}>
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          {kind === "restaurant" && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeNonHalal}
+              onClick={() => setIncludeNonHalal((v) => !v)}
+              className="flex items-center justify-between gap-3 rounded-[18px] border border-line bg-card px-3.5 py-3 text-left"
+            >
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-bold">Include non-halal places</span>
+                <span className="text-xs text-muted">
+                  {includeNonHalal ? "All restaurants, for this plan only." : "Off: halal-leaning search. Not JAKIM-verified."}
+                </span>
+              </span>
+              <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${includeNonHalal ? "bg-brand-cili" : "bg-line"}`}>
+                <span
+                  className={`absolute top-[3px] size-[22px] rounded-full bg-white shadow transition-all ${
+                    includeNonHalal ? "left-[23px]" : "left-[3px]"
+                  }`}
+                />
+              </span>
+            </button>
+          )}
+
+          <ErrorText>{error}</ErrorText>
+          <div className="sticky bottom-[max(env(safe-area-inset-bottom),12px)] mt-auto pt-2">
+            <Button size="lg" onClick={submit} disabled={busy || !date} className="w-full">
+              {busy ? "Creating…" : "Create plan"}
+              {!busy && <ArrowRight size={20} />}
+            </Button>
+          </div>
+        </section>
+      </main>
+    </>
   );
 }
