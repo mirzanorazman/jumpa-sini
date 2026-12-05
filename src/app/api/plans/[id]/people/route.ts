@@ -7,9 +7,9 @@ const Add = z.object({
   self: z.boolean(),
   name: z.string().optional(),
   label: z.string().max(120).default(""),
-  // Klang Valley-ish bounding box, generous.
-  lat: z.number().min(1).max(7),
-  lng: z.number().min(99).max(105),
+  // Coarse sanity bounds; Plans.addPerson enforces the real Selangor / KL outline.
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
 });
 
 export const POST = authed<IdCtx>(async (req, s, { params }) => {

@@ -84,21 +84,31 @@ describe("Plans", () => {
     const { plans } = setup();
     const plan = await newPlan(plans);
     await expect(
-      plans.addPerson(plan.id, friend, { name: "Ali", loc: { lat: 3, lng: 101 }, label: "", self: false }),
+      plans.addPerson(plan.id, friend, { name: "Ali", loc: { lat: 3.05, lng: 101.6 }, label: "", self: false }),
     ).rejects.toThrow(/creator/);
     for (let i = 0; i < MAX_PEOPLE; i++) {
-      await plans.addPerson(plan.id, creator, { name: `P${i}`, loc: { lat: 3, lng: 101 }, label: "", self: false });
+      await plans.addPerson(plan.id, creator, { name: `P${i}`, loc: { lat: 3.05, lng: 101.6 }, label: "", self: false });
     }
     await expect(
-      plans.addPerson(plan.id, friend, { loc: { lat: 3, lng: 101 }, label: "", self: true }),
+      plans.addPerson(plan.id, friend, { loc: { lat: 3.05, lng: 101.6 }, label: "", self: true }),
     ).rejects.toThrow(/Max/);
+  });
+
+  it("refuses locations outside Selangor / KL", async () => {
+    const { plans } = setup();
+    const plan = await newPlan(plans);
+    await expect(
+      plans.addPerson(plan.id, friend, { loc: { lat: 6.44, lng: 100.2 }, label: "Kangar", self: true }),
+    ).rejects.toThrow(/outside Selangor/);
+    const v = await plans.view(plan.id, friend);
+    expect(v.people).toHaveLength(0);
   });
 
   it("re-adding yourself replaces your location instead of duplicating", async () => {
     const { plans } = setup();
     const plan = await newPlan(plans);
-    await plans.addPerson(plan.id, friend, { loc: { lat: 3, lng: 101 }, label: "A", self: true });
-    await plans.addPerson(plan.id, friend, { loc: { lat: 3.2, lng: 101.2 }, label: "B", self: true });
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.05, lng: 101.6 }, label: "A", self: true });
+    await plans.addPerson(plan.id, friend, { loc: { lat: 3.2, lng: 101.6 }, label: "B", self: true });
     const v = await plans.view(plan.id, friend);
     expect(v.people).toHaveLength(1);
     expect(v.people[0].label).toBe("B");

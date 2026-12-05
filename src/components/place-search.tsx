@@ -2,9 +2,10 @@
 
 import { useMapsLibrary } from "@vis.gl/react-google-maps";
 import { useEffect, useRef } from "react";
+import { SERVICE_BOUNDS } from "@/lib/service-area";
 import type { LatLng } from "@/lib/types";
 
-/** Google Place Autocomplete (new web component), biased to the Klang Valley. */
+/** Google Place Autocomplete (new web component), limited to Selangor / KL. */
 export function PlaceSearch({ onPick }: { onPick: (loc: LatLng, label: string) => void }) {
   const places = useMapsLibrary("places");
   const host = useRef<HTMLDivElement>(null);
@@ -17,7 +18,7 @@ export function PlaceSearch({ onPick }: { onPick: (loc: LatLng, label: string) =
     if (!places || !host.current) return;
     const el = new places.PlaceAutocompleteElement({
       includedRegionCodes: ["my"],
-      locationBias: { center: { lat: 3.1, lng: 101.65 }, radius: 40_000 },
+      locationRestriction: SERVICE_BOUNDS,
     });
     el.setAttribute("placeholder", "Search a place or area");
     const onSelect = async (ev: Event) => {

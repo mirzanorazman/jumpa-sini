@@ -2,6 +2,7 @@ import { pickWinner } from "./fairness";
 import { roundLocation } from "./geo";
 import { defaultDeadline, mytToDate, planTtlSeconds } from "./meals";
 import { type SearchDeps, findPlaces } from "./search";
+import { OUTSIDE_SERVICE_AREA, inServiceArea } from "./service-area";
 import type { Session } from "./session";
 import type { Store } from "./store";
 import type { Kind, LatLng, Meal, Person, Plan, PlanView } from "./types";
@@ -167,6 +168,7 @@ export class Plans {
   async addPerson(id: string, me: Session, input: { name?: string; loc: LatLng; label: string; self: boolean }) {
     const plan = await this.load(id);
     if (plan.status !== "open") throw new PlanError("This plan is locked.");
+    if (!inServiceArea(input.loc)) throw new PlanError(OUTSIDE_SERVICE_AREA);
     if (!input.self && plan.createdBy !== me.deviceId) throw new PlanError("Only the plan creator can add others.", 403);
     const people = await this.people(id);
     const personId = input.self ? me.deviceId : `x${randomId(6)}`;

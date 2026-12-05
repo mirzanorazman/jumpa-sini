@@ -4,6 +4,7 @@ import { AdvancedMarker, ColorScheme, Map, Pin } from "@vis.gl/react-google-maps
 import { useState } from "react";
 import { AREAS } from "@/lib/areas";
 import { BROWSER_KEY, MAP_ID } from "@/lib/client";
+import { OUTSIDE_SERVICE_AREA, SERVICE_BOUNDS, inServiceArea } from "@/lib/service-area";
 import type { LatLng } from "@/lib/types";
 import { Check, Locate } from "./icons";
 import { PlaceSearch } from "./place-search";
@@ -33,6 +34,11 @@ export function LocationSheet({
   const scheme = resolved === "dark" ? ColorScheme.DARK : ColorScheme.LIGHT;
 
   function pick(l: LatLng, lbl: string) {
+    if (!inServiceArea(l)) {
+      setLoc(null);
+      setLabel("");
+      return setError(OUTSIDE_SERVICE_AREA);
+    }
     setLoc(l);
     setLabel(lbl);
     setError("");
@@ -114,6 +120,7 @@ export function LocationSheet({
                 colorScheme={scheme}
                 defaultCenter={{ lat: 3.1, lng: 101.65 }}
                 defaultZoom={10}
+                restriction={{ latLngBounds: SERVICE_BOUNDS, strictBounds: false }}
                 gestureHandling="greedy"
                 disableDefaultUI
                 clickableIcons={false}
