@@ -254,7 +254,7 @@ export function PlanScreen() {
         </ul>
         {isOpen && (
           <div className={`grid gap-2 ${canAddOthers ? "grid-cols-2" : "grid-cols-1"}`}>
-            <Button variant={me ? "secondary" : "primary"} onClick={() => setSheet("self")}>
+            <Button variant={me ? "secondary" : "brand"} onClick={() => setSheet("self")}>
               {me ? "Move my spot" : "Add me"}
             </Button>
             {canAddOthers && (
