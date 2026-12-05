@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { type IdCtx, authed, plans } from "@/lib/api";
+import { whatsappGroupFromEnv } from "@/lib/whatsapp-group";
 
 /** Poll cheaply: `?rev=N` returns {unchanged:true} when nothing changed (1 Redis read). */
 export const GET = authed<IdCtx>(async (req, s, { params }) => {
@@ -9,7 +10,8 @@ export const GET = authed<IdCtx>(async (req, s, { params }) => {
   if (since !== null && Number(since) === (await p.rev(id))) {
     return NextResponse.json({ unchanged: true });
   }
-  return NextResponse.json(await p.view(id, s));
+  const view = await p.view(id, s);
+  return NextResponse.json({ ...view, whatsappGroup: whatsappGroupFromEnv() });
 });
 
 export const DELETE = authed<IdCtx>(async (_req, s, { params }) => {

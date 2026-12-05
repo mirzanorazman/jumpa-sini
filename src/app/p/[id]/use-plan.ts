@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import type { PlanView } from "@/lib/types";
+import type { WhatsAppGroup } from "@/lib/whatsapp-group";
 
-export type View = PlanView & { rev: number; voterNames: Record<string, string> };
+export type View = PlanView & { rev: number; voterNames: Record<string, string>; whatsappGroup: WhatsAppGroup | null };
 
 const POLL_MS = 5000;
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Back, Chat, Close, MealIcon, Share } from "@/components/icons";
+import { Back, MealIcon, Share } from "@/components/icons";
 import { LocationSheet, type LocationInput } from "@/components/location-sheet";
 import { MapStage, MapsProvider, type StagePin } from "@/components/map-stage";
 import { PlaceDetailSheet } from "@/components/place-detail-sheet";
@@ -25,6 +25,7 @@ import { toggleVote } from "@/lib/votes";
 import { PeoplePanel, notInResults } from "./people-panel";
 import { SearchCard } from "./search-card";
 import { LockedCard } from "./locked-card";
+import { SharePlanCard, ShareSheet } from "./share-ui";
 import { usePlan, type View } from "./use-plan";
 
 export type Phase = "gathering" | "searching" | "results" | "locked";
@@ -112,6 +113,7 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(isNew);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [search, setSearch] = useState<SearchState | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
   const [scrollReq, setScrollReq] = useState<ScrollRequest>(null);
@@ -382,15 +384,26 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         </Pill>
         {peopleButton}
         {isOpen && !searching && (
-          <a
-            href={whatsappUrl(inviteText(plan, planUrl))}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Share plan to WhatsApp"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-inverse text-inverse-ink shadow-pill"
-          >
-            <Share size={20} />
-          </a>
+          plan.whatsappGroup ? (
+            <button
+              type="button"
+              onClick={() => setShareSheetOpen(true)}
+              aria-label="Share plan"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-inverse text-inverse-ink shadow-pill"
+            >
+              <Share size={20} />
+            </button>
+          ) : (
+            <a
+              href={whatsappUrl(inviteText(plan, planUrl))}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Share plan to WhatsApp"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-inverse text-inverse-ink shadow-pill"
+            >
+              <Share size={20} />
+            </a>
+          )
         )}
       </header>
 
@@ -450,23 +463,11 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
         >
           <div className="mx-auto h-[5px] w-10 shrink-0 rounded-full bg-line" />
           {isOpen && shareCardOpen && (
-            <div className="flex items-center gap-1 rounded-[20px] bg-brand-gradient text-santan shadow-brand">
-              <a
-                href={whatsappUrl(inviteText(plan, planUrl))}
-                target="_blank"
-                rel="noreferrer"
-                className="flex min-h-14 flex-1 items-center gap-3 py-2 pl-4"
-              >
-                <Chat size={22} />
-                <span className="flex flex-col">
-                  <span className="text-[16px] font-extrabold">Share this plan to the group chat</span>
-                  <span className="text-[12px] font-semibold opacity-90">Everyone adds where they&apos;re coming from</span>
-                </span>
-              </a>
-              <button type="button" aria-label="Dismiss" onClick={() => setShareCardOpen(false)} className="flex size-11 shrink-0 items-center justify-center">
-                <Close size={18} />
-              </button>
-            </div>
+            <SharePlanCard
+              group={plan.whatsappGroup}
+              text={inviteText(plan, planUrl)}
+              onDismiss={() => setShareCardOpen(false)}
+            />
           )}
           <PeoplePanel {...panelProps} showTitle />
         </section>
@@ -542,6 +543,14 @@ function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise
       <Sheet open={peopleOpen} onClose={() => setPeopleOpen(false)} title="People & search" headerExtra={<ThemeToggle />}>
         <PeoplePanel {...panelProps} showTitle={false} />
       </Sheet>
+      {plan.whatsappGroup && (
+        <ShareSheet
+          open={shareSheetOpen}
+          onClose={() => setShareSheetOpen(false)}
+          group={plan.whatsappGroup}
+          text={inviteText(plan, planUrl)}
+        />
+      )}
       <Sheet open={shortlistOpen} onClose={() => setShortlistOpen(false)} title="Shortlist">
         <div className="-mx-4">
           <PlaceRail

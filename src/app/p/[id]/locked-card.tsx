@@ -1,4 +1,6 @@
-import { Chat, Send, Star } from "@/components/icons";
+"use client";
+
+import { Chat, Check, Send, Star } from "@/components/icons";
 import { buttonClass } from "@/components/ui";
 import { whatsappUrl } from "@/lib/client";
 import { formatMealTime } from "@/lib/meals";
@@ -6,6 +8,8 @@ import { fairnessLine } from "@/lib/search-copy";
 import { winnerText } from "@/lib/share-text";
 import { driveRows, maxTravel } from "@/lib/stage";
 import type { ShortlistPlace } from "@/lib/types";
+import { winnerShareLabel } from "@/lib/whatsapp-group";
+import { useCopyFeedback } from "./share-ui";
 import type { View } from "./use-plan";
 
 /** Bottom card on a locked plan: when, votes, drive times, share and directions. */
@@ -25,6 +29,7 @@ export function LockedCard({
   /** Creator only, before the deadline. */
   onUnlock?: () => void;
 }) {
+  const { status, trigger } = useCopyFeedback();
   if (!winner) {
     return (
       <div className="rounded-[28px] bg-sheet p-5 text-center text-[15px] font-semibold text-muted shadow-[0_-12px_40px_rgba(90,25,5,0.25)]">
@@ -36,6 +41,8 @@ export function LockedCard({
   const votes = plan.votes[winner.placeId]?.length ?? 0;
   const rows = driveRows(winner, plan.people, myId, maxTravel([winner]));
   const fair = fairnessLine(winner, plan.people, plan.mealAt);
+  const text = winnerText(plan, winner, planUrl);
+  const group = plan.whatsappGroup;
 
   return (
     <div className="flex flex-col gap-3 rounded-[28px] bg-sheet p-4 text-ink shadow-[0_-12px_40px_rgba(90,25,5,0.25)]">
@@ -78,19 +85,62 @@ export function LockedCard({
       {fair && <p className="text-[13px] font-bold text-ok">{fair}</p>}
 
       <div className="grid grid-cols-2 gap-2">
-        <a href={whatsappUrl(winnerText(plan, winner, planUrl))} target="_blank" rel="noreferrer" className={buttonClass("brand", "md", "px-3 whitespace-nowrap")}>
-          <Chat size={18} />
-          Share to group
-        </a>
+        {group ? (
+          <a
+            href={group.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trigger(text)}
+            className={buttonClass("brand", "md", "min-w-0 px-3")}
+          >
+            {status === "copied" ? <Check size={18} className="shrink-0" /> : <Chat size={18} className="shrink-0" />}
+            <span className="truncate">{status === "copied" ? "Copied! Paste" : winnerShareLabel(group)}</span>
+          </a>
+        ) : (
+          <a href={whatsappUrl(text)} target="_blank" rel="noreferrer" className={buttonClass("brand", "md", "px-3 whitespace-nowrap")}>
+            <Chat size={18} />
+            Share to group
+          </a>
+        )}
         <a href={winner.mapsUrl} target="_blank" rel="noreferrer" className={buttonClass("inverse", "md", "px-3 whitespace-nowrap")}>
-          <Send size={18} />
+          <Send size={18} className="shrink-0" />
           Directions
         </a>
       </div>
-      {onShowShortlist && (
-        <button type="button" onClick={onShowShortlist} className="min-h-11 text-[14px] font-bold text-hot underline-offset-4 hover:underline">
-          See the full shortlist
-        </button>
+      {group && status !== "idle" && (
+        <p role="status" className={`text-center text-[12px] font-semibold ${status === "copied" ? "text-ok" : "text-danger"}`}>
+          {status === "copied"
+            ? `Message copied — paste in ${group.name ?? "WhatsApp"}`
+            : "Could not copy — use Share to another chat below"}
+        </p>
+      )}
+      {group ? (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <a
+            href={whatsappUrl(text)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center text-[14px] font-bold text-muted underline-offset-4 hover:text-ink hover:underline"
+          >
+            Share to another chat
+          </a>
+          {onShowShortlist && (
+            <>
+              <span aria-hidden="true" className="text-line">
+                ·
+              </span>
+              <button type="button" onClick={onShowShortlist} className="min-h-11 text-[14px] font-bold text-hot underline-offset-4 hover:underline">
+                See the full shortlist
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        onShowShortlist && (
+          <button type="button" onClick={onShowShortlist} className="min-h-11 text-[14px] font-bold text-hot underline-offset-4 hover:underline">
+            See the full shortlist
+          </button>
+        )
       )}
       {onUnlock && <UnlockButton onClick={onUnlock} />}
     </div>

@@ -34,6 +34,8 @@ npm run build
    - `GOOGLE_MAPS_SERVER_KEY`
    - `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`
    - `NEXT_PUBLIC_GOOGLE_MAP_ID` (optional)
+   - `WHATSAPP_GROUP_URL` (optional, mark as **Sensitive** — `https://chat.whatsapp.com/...` invite link for one-tap copy + open)
+   - `WHATSAPP_GROUP_NAME` (optional — label shown on share buttons, e.g. `Kopi Gang`)
 5. **Deployments → ⋯ → Redeploy**.
 6. Add `https://<project>.vercel.app/*` to the browser key's website restrictions in Google Cloud.
 7. Post the link + passcode in the group chat.
