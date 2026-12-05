@@ -65,7 +65,7 @@ export const Supper = (p: IconProps) => (
   <Stroke {...p}><path d="M17 15.5A6.5 6.5 0 1 1 8.5 7a5 5 0 0 0 8.5 8.5z" /><path d="M18 3v4M16 5h4" /></Stroke>
 );
 
-/** Filled star for ratings (the ★ character is banned as emoji-like). */
+/** Filled star for ratings (the star character counts as emoji-like, so the UI draws it). */
 export function Star({ size = 12, className }: IconProps) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className={className} fill="currentColor">

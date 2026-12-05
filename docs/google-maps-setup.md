@@ -45,6 +45,23 @@ You will end up with:
 
 Needed for nicer map pins. **Google Maps Platform → Map management → Create Map ID** → name `jumpa-sini`, type **JavaScript**, **Vector** → Save. Copy the Map ID. If you skip this, the app uses Google's `DEMO_MAP_ID`.
 
+### Map style (light and dark)
+
+The plan page map is styled in the cloud, on the Map ID (the JSON `styles` prop is ignored once a Map ID is set). **Google Maps Platform → Map Styles → Create style** → JavaScript → start from the light (Standard) base, then set:
+
+| Feature | Light | Dark variant |
+|---|---|---|
+| Background / landscape | `#FBE9D8` | `#1C0D07` |
+| Roads (local, arterial) | `#FFFFFF` | `#3A2014` |
+| Highways | `#FFD7B5` | `#6A3016` |
+| Water | `#F3D3B5` | `#3A1A0C` |
+| Points of interest: labels and icons | off | off |
+| Transit | off | off |
+
+Set the light values on the style's **light** mode and the dark column on its **dark** mode, then **Map management → your Map ID → associate the style** and save. The app passes `colorScheme` (light or dark) from its own theme toggle, and remounts the map when you switch, so both variants are used. Changes can take a few minutes to show.
+
+`DEMO_MAP_ID` (used when `NEXT_PUBLIC_GOOGLE_MAP_ID` is empty) can't be styled, so local dev without a Map ID shows Google's default look. That's expected.
+
 ## 5. Safety caps (this is what keeps it at $0)
 
 The app has its own hard monthly/daily caps, but add Google-side caps too:

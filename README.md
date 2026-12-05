@@ -53,7 +53,14 @@ src/lib/          domain logic (pure, unit-tested) + Google/Redis adapters
   halal.ts        "obviously non-halal" name/type heuristic
   hours.ts        open-at-meal-time (handles past-midnight supper spots)
   session.ts      signed passcode cookie
+  stage.ts        map-stage maths: projection fit, decorative route paths, person colours, drive-time rows
+  theme.ts        light/dark preference and the no-flash head script
+  share-text.ts   WhatsApp invite and winner messages
 src/app/api/      route handlers
-src/app/          screens: /login, / (plans), /new, /p/[id]
+src/app/          screens: /login, / (plans), /new, /p/[id] (gathering → searching → results → locked)
+src/components/   UI kit, icons, map stage, pins, routes, sheets
 src/proxy.ts      redirects to /login without a valid session
+docs/design/      decorative street-map SVGs (light/dark) and the script that generates them
 ```
+
+The UI has no emoji (icons only); `src/lib/__tests__/no-emoji.test.ts` enforces it. The plan page always shows a Google map when a browser key is set; without one (local/mock) it falls back to the static street map with projected pins.
