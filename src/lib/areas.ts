@@ -1,3 +1,4 @@
+import { haversineKm } from "./geo";
 import type { LatLng } from "./types";
 
 /** Quick picks for "coming from…" — approximate area centres. */
@@ -23,3 +24,14 @@ export const AREAS: { name: string; loc: LatLng }[] = [
   { name: "Putrajaya", loc: { lat: 2.926, lng: 101.696 } },
   { name: "Rawang", loc: { lat: 3.32, lng: 101.575 } },
 ];
+
+/** Name of the closest quick-pick area, e.g. for "Middle point: near Bangsar". */
+export function nearestArea(p: LatLng): string {
+  let best = AREAS[0];
+  let bestKm = Infinity;
+  for (const a of AREAS) {
+    const km = haversineKm(p, a.loc);
+    if (km < bestKm) [best, bestKm] = [a, km];
+  }
+  return best.name;
+}
