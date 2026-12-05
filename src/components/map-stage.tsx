@@ -40,6 +40,8 @@ type StageProps = {
   /** Fade the dark overlay and the drawn overlay out (300 ms) as the search hands over to results. */
   fadingOut?: boolean;
   fitTo: LatLng[];
+  /** Pan (never zoom) so this point sits in the visible part of the map, above the bottom UI. */
+  focus?: LatLng | null;
 };
 
 const KL = { lat: 3.1, lng: 101.65 };
@@ -70,7 +72,7 @@ export function MapsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay, fadingOut, fitTo }: StageProps) {
+function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay, fadingOut, fitTo, focus }: StageProps) {
   const { resolved } = useTheme();
   const scheme = hero || resolved === "light" ? ColorScheme.LIGHT : ColorScheme.DARK;
   return (
@@ -89,6 +91,7 @@ function GoogleStage({ pins, overlay, interactive, padBottom, hero, darkOverlay,
         className="absolute inset-0"
       >
         <FitBounds points={fitTo} padBottom={padBottom} />
+        <KeepInView point={focus ?? null} padBottom={padBottom} />
         {pins.map((p) => (
           <AdvancedMarker
             key={p.id}
@@ -121,6 +124,27 @@ function FitBounds({ points, padBottom }: { points: LatLng[]; padBottom: number 
     const b = new google.maps.LatLngBounds();
     points.forEach((p) => b.extend(p));
     map.fitBounds(b, { top: PAD.top, bottom: padBottom + 24, left: PAD.x, right: PAD.x });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, key]);
+  return null;
+}
+
+function KeepInView({ point, padBottom }: { point: LatLng | null; padBottom: number }) {
+  const map = useMap();
+  const key = point ? `${point.lat},${point.lng}` : "";
+  useEffect(() => {
+    if (!map || !point) return;
+    const b = map.getBounds();
+    const h = map.getDiv().clientHeight;
+    if (!b || !h) return;
+    const ne = b.getNorthEast();
+    const sw = b.getSouthWest();
+    const span = ne.lat() - sw.lat();
+    const south = sw.lat() + (span * padBottom) / h;
+    const north = ne.lat() - (span * PAD.top) / h;
+    if (point.lat >= south && point.lat <= north && b.contains(point)) return;
+    map.panTo(point);
+    map.panBy(0, Math.round(padBottom / 2 - PAD.top / 2));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key]);
   return null;

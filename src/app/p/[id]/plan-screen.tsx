@@ -2,22 +2,27 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Back, Chat, Close, MealIcon, Share } from "@/components/icons";
 import { LocationSheet, type LocationInput } from "@/components/location-sheet";
 import { MapStage, MapsProvider, type StagePin } from "@/components/map-stage";
-import { PersonPin } from "@/components/pins";
-import { MidpointRing, SearchAnimation } from "@/components/routes";
+import { PlaceDetailSheet } from "@/components/place-detail-sheet";
+import { PlaceRail, type ScrollRequest } from "@/components/place-rail";
+import { PersonPin, PlacePin } from "@/components/pins";
+import { MidpointRing, RouteLines, SearchAnimation } from "@/components/routes";
 import { StaticMapBackdrop } from "@/components/static-map";
-import { ConfirmSheet, Pill } from "@/components/ui";
+import { ThemeToggle } from "@/components/theme";
+import { Button, ConfirmSheet, ErrorText, Pill, Sheet } from "@/components/ui";
+import { nearestArea } from "@/lib/areas";
 import { api, whatsappUrl } from "@/lib/client";
+import { pickWinner } from "@/lib/fairness";
 import { centroid } from "@/lib/geo";
 import { formatMealTime, mealLabel } from "@/lib/meals";
 import { inviteText } from "@/lib/share-text";
-import { nearestArea } from "@/lib/areas";
-import { personColor, remainingDelay, type Projector } from "@/lib/stage";
+import { personColor, remainingDelay, resolveSelected, type Projector } from "@/lib/stage";
 import type { LatLng, Person } from "@/lib/types";
-import { PeoplePanel } from "./people-panel";
+import { toggleVote } from "@/lib/votes";
+import { PeoplePanel, notInResults } from "./people-panel";
 import { SearchCard } from "./search-card";
 import { usePlan, type View } from "./use-plan";
 
@@ -31,7 +36,7 @@ type SearchState = { step: 1 | 2 | 3; done: boolean; leaving: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Tracks an element's height, for keeping map content above the bottom sheet. */
+/** Tracks an element's height, for keeping map content above the bottom UI. */
 function useHeight(): [number, (el: HTMLElement | null) => void] {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [h, setH] = useState(0);
@@ -47,20 +52,17 @@ function useHeight(): [number, (el: HTMLElement | null) => void] {
 /** Pixel radius of ~3 km around a point at the current projection. */
 function ringRadius(project: Projector, c: LatLng) {
   const at = project(c);
-  const edge = project({
-    lat: c.lat,
-    lng: c.lng + 3 / (KM_PER_DEG * Math.cos((c.lat * Math.PI) / 180)),
-  });
+  const edge = project({ lat: c.lat, lng: c.lng + 3 / (KM_PER_DEG * Math.cos((c.lat * Math.PI) / 180)) });
   return { at, r: Math.abs(edge.x - at.x) };
 }
 
 export function PlanScreen() {
   const { id } = useParams<{ id: string }>();
-  const { plan, error, reload } = usePlan(id);
+  const { plan, error, reload, setPlan } = usePlan(id);
   return (
     <MapsProvider>
       {plan ? (
-        <PlanBody plan={plan} reload={reload} />
+        <PlanBody plan={plan} reload={reload} setPlan={setPlan} />
       ) : (
         <>
           <StaticMapBackdrop dim />
@@ -82,7 +84,7 @@ export function PlanScreen() {
   );
 }
 
-function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> }) {
+function PlanBody({ plan, reload, setPlan }: { plan: View; reload: () => Promise<void>; setPlan: (v: View) => void }) {
   const router = useRouter();
   const isNew = useSearchParams().get("new") === "1";
   const [sheet, setSheet] = useState<null | "self" | "other">(null);
@@ -90,22 +92,39 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
   const [actionError, setActionError] = useState("");
   const [removing, setRemoving] = useState<Person | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [locking, setLocking] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(isNew);
   const [search, setSearch] = useState<SearchState | null>(null);
-  const [sheetH, sheetRef] = useHeight();
+  const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
+  const [scrollReq, setScrollReq] = useState<ScrollRequest>(null);
+  const [drawNonce, setDrawNonce] = useState(0);
+  const [seenCount, setSeenCount] = useState(plan.shortlist.length);
+  const [bottomH, bottomRef] = useHeight();
+
+  // Someone else's search filled the shortlist while we watched: replay the route draw-in once.
+  if (seenCount !== plan.shortlist.length) {
+    setSeenCount(plan.shortlist.length);
+    if (seenCount === 0) setDrawNonce((n) => n + 1);
+  }
 
   const myId = plan.you.deviceId;
   const isOpen = plan.status === "open";
   const searching = search !== null;
-  const phase: Phase = searching
-    ? "searching"
-    : plan.status === "locked"
-      ? "locked"
-      : plan.shortlist.length
-        ? "results"
-        : "gathering";
+  const phase: Phase = searching ? "searching" : plan.status === "locked" ? "locked" : plan.shortlist.length ? "results" : "gathering";
+  const showResults = phase === "results" || (phase === "locked" && plan.shortlist.length > 0);
   const planUrl = typeof window !== "undefined" ? `${window.location.origin}/p/${plan.id}` : "";
   const title = `${mealLabel(plan.meal)} · ${formatMealTime(plan.mealAt)}`;
+  const selectedId = resolveSelected(plan.shortlist, selectedRaw);
+  const selected = plan.shortlist.find((p) => p.placeId === selectedId) ?? null;
+  const leaderId = pickWinner(
+    plan.shortlist.map((p) => p.placeId),
+    plan.votes,
+  );
+  const leader = plan.shortlist.find((p) => p.placeId === leaderId) ?? null;
+  const leaderVotes = plan.votes[leaderId ?? ""]?.length ?? 0;
+  const missing = notInResults(plan);
 
   async function act(label: string, fn: () => Promise<unknown>) {
     setBusy(label);
@@ -125,13 +144,7 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
   async function addPerson(v: LocationInput, self: boolean) {
     await api(`/api/plans/${plan.id}/people`, {
       method: "POST",
-      json: {
-        self,
-        name: v.name,
-        label: v.label,
-        lat: v.loc.lat,
-        lng: v.loc.lng,
-      },
+      json: { self, name: v.name, label: v.label, lat: v.loc.lat, lng: v.loc.lng },
     });
     await reload();
   }
@@ -139,6 +152,7 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
   /** Runs the search behind the path-finding animation: at least 1.6 s on screen, then a 300 ms fade to results. */
   async function runSearch() {
     const startedAt = Date.now();
+    setPeopleOpen(false);
     setActionError("");
     setBusy("search");
     setSearch({ step: 2, done: false, leaving: false });
@@ -149,6 +163,7 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
       setSearch((s) => s && { ...s, step: 3, done: true });
       await sleep(remainingDelay(startedAt, Date.now()));
       await reload();
+      setSelectedRaw(null);
       setSearch((s) => s && { ...s, leaving: true });
       await sleep(FADE_MS);
     } catch (e) {
@@ -160,11 +175,35 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
     }
   }
 
+  /** Optimistic: flip the vote now, roll back if the server says no. */
+  async function vote(placeId: string, on: boolean) {
+    const prev = plan;
+    setActionError("");
+    setPlan({ ...plan, votes: toggleVote(plan.votes, placeId, myId, on) });
+    try {
+      await api(`/api/plans/${plan.id}/vote`, { method: "POST", json: { placeId, on } });
+      await reload();
+    } catch (e) {
+      setPlan(prev);
+      setActionError((e as Error).message);
+    }
+  }
+
+  function selectFromMap(id: string) {
+    setSelectedRaw(id);
+    setScrollReq((r) => ({ id, n: (r?.n ?? 0) + 1 }));
+  }
+
   async function confirmRemove() {
     const p = removing;
     if (!p) return;
     await act("remove", () => api(`/api/plans/${plan.id}/people/${p.id}`, { method: "DELETE" }));
     setRemoving(null);
+  }
+
+  async function confirmLock() {
+    await act("lock", () => api(`/api/plans/${plan.id}/lock`, { method: "POST" }));
+    setLocking(false);
   }
 
   async function confirmDelete() {
@@ -180,7 +219,8 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
     }
   }
 
-  const pins: StagePin[] = plan.people.map((p, i) => ({
+  // ---- Map content ----
+  const personPins: StagePin[] = plan.people.map((p, i) => ({
     id: `person-${p.id}`,
     loc: p.loc,
     anchor: "center",
@@ -188,46 +228,93 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
     label: p.id === myId ? "You" : p.name,
     node: <PersonPin name={p.name} label={p.label} color={personColor(i)} you={p.id === myId} />,
   }));
+  const placePins: StagePin[] = showResults
+    ? plan.shortlist.map((p, i) => ({
+        id: `place-${p.placeId}`,
+        loc: p.loc,
+        anchor: "bottom",
+        z: p.placeId === selectedId ? 4 : 3,
+        label: `${i + 1}. ${p.name}`,
+        onClick: () => selectFromMap(p.placeId),
+        node: <PlacePin rank={i + 1} selected={p.placeId === selectedId} />,
+      }))
+    : [];
   const peopleLocs = plan.people.map((p) => p.loc);
   const mid = peopleLocs.length ? centroid(peopleLocs) : null;
-  const overlay = !mid
-    ? undefined
-    : searching
-      ? (project: Projector) => (
-          <SearchAnimation
-            people={plan.people.map((p, i) => ({
-              id: p.id,
-              at: project(p.loc),
-              color: personColor(i),
-            }))}
-            center={project(mid)}
-            seed={plan.id}
+  const fitTo = showResults ? [...peopleLocs, ...plan.shortlist.map((p) => p.loc)] : peopleLocs;
+
+  let overlay: ((project: Projector) => ReactNode) | undefined;
+  if (searching && mid) {
+    overlay = (project) => (
+      <SearchAnimation
+        people={plan.people.map((p, i) => ({ id: p.id, at: project(p.loc), color: personColor(i) }))}
+        center={project(mid)}
+        seed={plan.id}
+      />
+    );
+  } else if (showResults && selected) {
+    overlay = (project) => (
+      <RouteLines
+        drawKey={`${selected.placeId}-${drawNonce}`}
+        routes={plan.people.map((p, i) => ({ from: project(p.loc), to: project(selected.loc), color: personColor(i) }))}
+      />
+    );
+  } else if (mid) {
+    overlay = (project) => {
+      const { at, r } = ringRadius(project, mid);
+      return <MidpointRing at={at} r={r} />;
+    };
+  }
+
+  const peopleButton = showResults && !searching && (
+    <button
+      type="button"
+      onClick={() => setPeopleOpen(true)}
+      aria-label={`People & search, ${plan.people.length} people`}
+      className="flex h-11 shrink-0 items-center gap-1 rounded-full bg-pill pr-3 pl-2 shadow-pill"
+    >
+      <span className="flex">
+        {plan.people.slice(0, 3).map((p, i) => (
+          <span
+            key={p.id}
+            className="-ml-1 size-5 rounded-full border-2 border-pill first:ml-0"
+            style={{ background: personColor(i) }}
           />
-        )
-      : (project: Projector) => {
-          const { at, r } = ringRadius(project, mid);
-          return <MidpointRing at={at} r={r} />;
-        };
+        ))}
+      </span>
+      <span className="text-[13px] font-bold">{plan.people.length}</span>
+    </button>
+  );
+
+  // Actions from the People & search sheet close it first, so only one dialog is ever open.
+  const panelProps = {
+    plan,
+    myId,
+    busy,
+    error: actionError,
+    onAddSelf: () => (setPeopleOpen(false), setSheet("self")),
+    onAddOther: () => (setPeopleOpen(false), setSheet("other")),
+    onRemove: (p: Person) => (setPeopleOpen(false), setRemoving(p)),
+    onSearch: runSearch,
+    onDelete: () => (setPeopleOpen(false), setDeleting(true)),
+  };
 
   return (
     <div data-phase={phase}>
       <MapStage
-        pins={pins}
+        pins={[...personPins, ...placePins]}
         overlay={overlay}
         interactive={!searching}
         darkOverlay={searching}
         fadingOut={search?.leaving}
-        padBottom={sheetH}
-        fitTo={peopleLocs}
+        padBottom={bottomH}
+        fitTo={fitTo}
+        focus={showResults ? selected?.loc : null}
       />
 
       <header className="fixed inset-x-0 top-0 z-20 mx-auto flex w-full max-w-md items-center gap-2 px-4 pt-[max(env(safe-area-inset-top),16px)]">
         {!searching && (
-          <Link
-            href="/"
-            aria-label="Back to plans"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-pill text-ink shadow-pill"
-          >
+          <Link href="/" aria-label="Back to plans" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-pill text-ink shadow-pill">
             <Back size={20} />
           </Link>
         )}
@@ -235,6 +322,7 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
           <MealIcon meal={plan.meal} size={20} className="shrink-0 text-hot" />
           <span className="truncate text-[15px] font-bold">{title}</span>
         </Pill>
+        {peopleButton}
         {isOpen && !searching && (
           <a
             href={whatsappUrl(inviteText(plan, planUrl))}
@@ -259,9 +347,10 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
           leaving={search.leaving}
         />
       )}
-      {!searching && (
+
+      {!searching && !showResults && (
         <section
-          ref={sheetRef}
+          ref={bottomRef}
           className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-h-[60dvh] w-full max-w-md flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-t-[30px] bg-sheet px-4 pt-2.5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_-12px_40px_rgba(90,25,5,0.18)]"
         >
           <div className="mx-auto h-[5px] w-10 shrink-0 rounded-full bg-line" />
@@ -279,31 +368,90 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
                   <span className="text-[12px] font-semibold opacity-90">Everyone adds where they&apos;re coming from</span>
                 </span>
               </a>
-              <button
-                type="button"
-                aria-label="Dismiss"
-                onClick={() => setShareCardOpen(false)}
-                className="flex size-11 shrink-0 items-center justify-center"
-              >
+              <button type="button" aria-label="Dismiss" onClick={() => setShareCardOpen(false)} className="flex size-11 shrink-0 items-center justify-center">
                 <Close size={18} />
               </button>
             </div>
           )}
-          <PeoplePanel
-            plan={plan}
-            myId={myId}
-            busy={busy}
-            error={actionError}
-            showTitle
-            onAddSelf={() => setSheet("self")}
-            onAddOther={() => setSheet("other")}
-            onRemove={setRemoving}
-            onSearch={runSearch}
-            onDelete={() => setDeleting(true)}
-          />
+          <PeoplePanel {...panelProps} showTitle />
         </section>
       )}
 
+      {!searching && showResults && (
+        <section ref={bottomRef} className="js-fade-in fixed inset-x-0 bottom-0 z-10 mx-auto w-full max-w-md">
+          <div className="pointer-events-none h-10 bg-gradient-to-b from-transparent to-bg" />
+          <div className="flex flex-col gap-2.5 bg-bg pb-[max(env(safe-area-inset-bottom),14px)]">
+            <div className="flex items-end justify-between gap-2 px-4">
+              <div className="min-w-0">
+                <h2 className="font-display text-[24px] leading-tight font-extrabold tracking-tight">
+                  {plan.shortlist.length} fair spots
+                </h2>
+                <p className="text-[12px] text-muted">
+                  Ranked by longest drive · {plan.shortlist[0]?.estimated ? "estimated" : "traffic at meal time"}
+                </p>
+              </div>
+            </div>
+            {isOpen && missing.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPeopleOpen(true)}
+                className="mx-4 rounded-2xl bg-warn-soft px-3 py-2 text-left text-[12px] font-semibold text-warn"
+              >
+                {missing.map((p) => (p.id === myId ? "You" : p.name)).join(", ")}{" "}
+                {missing.length === 1 && missing[0].id !== myId ? "isn't" : "aren't"} in the results yet. Search again to include
+                them.
+              </button>
+            )}
+            {actionError && (
+              <div className="px-4">
+                <ErrorText>{actionError}</ErrorText>
+              </div>
+            )}
+            <PlaceRail
+              shortlist={plan.shortlist}
+              people={plan.people}
+              myId={myId}
+              votes={plan.votes}
+              voterNames={plan.voterNames}
+              mealAt={plan.mealAt}
+              canVote={isOpen}
+              selectedId={selectedId}
+              winnerId={plan.lockedPlaceId}
+              onSelect={setSelectedRaw}
+              onVote={vote}
+              onOpen={setDetailId}
+              scrollTo={scrollReq}
+            />
+            {isOpen && plan.you.isCreator && leader && (
+              <div className="mx-4 flex items-center gap-3 rounded-[22px] bg-kicap p-3 pl-4 text-santan">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[11px] font-extrabold tracking-[0.12em] text-brand-kuih uppercase">Leading</span>
+                  <span className="truncate text-[15px] font-bold">
+                    {leader.name} · {leaderVotes} {leaderVotes === 1 ? "vote" : "votes"}
+                  </span>
+                </div>
+                <Button onClick={() => setLocking(true)} disabled={busy !== null} className="shrink-0">
+                  Lock it in
+                </Button>
+              </div>
+            )}
+            {isOpen && !plan.you.isCreator && (
+              <p className="px-4 text-center text-[12px] text-muted">
+                {plan.createdByName} locks it in, or it auto-locks at {formatMealTime(plan.deadline)}.
+              </p>
+            )}
+          </div>
+        </section>
+      )}
+
+      <Sheet open={peopleOpen} onClose={() => setPeopleOpen(false)} title="People & search" headerExtra={<ThemeToggle />}>
+        <PeoplePanel {...panelProps} showTitle={false} />
+      </Sheet>
+      <PlaceDetailSheet
+        place={plan.shortlist.find((p) => p.placeId === detailId) ?? null}
+        open={detailId !== null}
+        onClose={() => setDetailId(null)}
+      />
       <LocationSheet
         open={sheet !== null}
         forOther={sheet === "other"}
@@ -323,6 +471,15 @@ function PlanBody({ plan, reload }: { plan: View; reload: () => Promise<void> })
         busy={busy !== null}
         onConfirm={confirmRemove}
         onCancel={() => setRemoving(null)}
+      />
+      <ConfirmSheet
+        open={locking}
+        title={`Lock in ${leader?.name ?? ""}?`}
+        body="Voting will close."
+        confirmLabel={busy === "lock" ? "Locking…" : "Lock it in"}
+        busy={busy !== null}
+        onConfirm={confirmLock}
+        onCancel={() => setLocking(false)}
       />
       <ConfirmSheet
         open={deleting}
