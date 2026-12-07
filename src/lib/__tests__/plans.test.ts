@@ -113,6 +113,25 @@ describe("Plans", () => {
     expect((await plans.view(plan.id, friend)).status).toBe("locked");
   });
 
+  it("hides plans whose day has already passed from the list (KL time)", async () => {
+    const { plans, advance } = setup(new Date("2026-12-04T04:00:00Z"));
+    const old = await newPlan(plans); // Dec 4, 7:30 pm
+    const mk = (date: string, time: string) =>
+      plans.create({ meal: "lunch", date, time, kind: "restaurant", cuisine: "any", includeNonHalal: false }, creator);
+    const today = await mk("2026-12-05", "08:00"); // earlier today by the time we list
+    const tomorrow = await mk("2026-12-06", "12:30");
+
+    expect((await plans.list()).map((p) => p.id)).toEqual([old.id, today.id, tomorrow.id]);
+    // now 2026-12-05 6 pm KL: Dec 4 is gone, today's earlier meal stays
+    advance(30 * 3600_000);
+    const ids = (await plans.list()).map((p) => p.id);
+    expect(ids).not.toContain(old.id);
+    expect(ids).toContain(today.id);
+    expect(ids).toContain(tomorrow.id);
+    // the plan itself still opens by link
+    expect((await plans.view(old.id, creator)).id).toBe(old.id);
+  });
+
   it("lets the creator change where and craving, which clears the shortlist and votes", async () => {
     const { plans } = setup();
     const plan = await newPlan(plans);

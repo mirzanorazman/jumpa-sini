@@ -1,7 +1,7 @@
 import { pickWinner } from "./fairness";
 import { enforce } from "./ratelimit";
 import { roundLocation } from "./geo";
-import { CUISINES, defaultDeadline, mytToDate, planTtlSeconds } from "./meals";
+import { CUISINES, defaultDeadline, mytToDate, planTtlSeconds, todayMyt } from "./meals";
 import { type SearchDeps, findPlaces } from "./search";
 import { OUTSIDE_SERVICE_AREA, inServiceArea } from "./service-area";
 import type { Session } from "./session";
@@ -161,8 +161,10 @@ export class Plans {
     };
   }
 
+  /** Plans for today onwards (KL time). Earlier days are hidden from the list; their links still open. */
   async list() {
     const ids = await this.store.smembers(K.index);
+    const startOfToday = mytToDate(todayMyt(this.now()), "00:00").getTime();
     const out = [];
     for (const id of ids) {
       const plan = await this.store.get<Plan>(K.plan(id));
@@ -170,6 +172,7 @@ export class Plans {
         await this.store.srem(K.index, id); // expired
         continue;
       }
+      if (new Date(plan.mealAt).getTime() < startOfToday) continue;
       const [people, v] = await Promise.all([this.people(id), this.votes(id)]);
       const voters = new Set(Object.values(v.byPlace).flat());
       const locked = plan.lockedPlaceId ? plan.shortlist.find((s) => s.placeId === plan.lockedPlaceId) : null;
